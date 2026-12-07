@@ -2,28 +2,28 @@
 
 Replay results on public repositories, written by the `bench` workflow. See [Replay](replay.md) for what each measure means; the configs are in `bench/`.
 
-Planned with Fairlead 0.21.1 at `7f7c49ee9e2f`.
+Planned with Fairlead 0.21.2 at `d14d5a1a643d`.
 
 ## Effect-TS/effect
 
-Window 2026-06-15 to 2026-09-12; dataset `bench/data/Effect-TS_effect.jsonl`, 3975 run attempts from 2026-06-22 to 2026-09-12. Fetch: `fetch partial: 300 new rows in out/data.jsonl; run again to continue`.
+Window 2026-06-29 to 2026-09-26; dataset `bench/data/Effect-TS_effect.jsonl`, 4875 run attempts from 2026-06-22 to 2026-09-26. Fetch: `fetch partial: 300 new rows in out/data.jsonl; run again to continue`.
 
 | Measure | Value |
 | --- | --- |
-| Runs replayed | 626 |
-| Attributed failures (gate 30) | 1558 (met) |
-| Recall | 99.1% |
-| Recall with quarantined tests counted (raw) | 97.9% (n=1674) |
-| Recall with them left out (adjusted) | 99.1% (n=1558) |
-| Strict recall (unconfirmed as misses) | 99.0% |
-| Hits: selected, run everything, checks | 530, 705, 309 |
-| Misses | 14 |
-| Flaky, unconfirmed, unattributed | 186, 2, 67 |
-| Unavailable, errors, ignored | 0, 0, 12 |
-| Test files selected: median, p90 | 7.5%, 100.0% |
-| Plans that selected everything | 18.0% |
-| Plan time: first (cold), median, p90 | 1.74 s, 0.16 s, 0.48 s |
-| Recall on `pull_request` runs (strict) | 99.1% (99.0%) |
+| Runs replayed | 734 |
+| Attributed failures (gate 30) | 1851 (met) |
+| Recall | 99.0% |
+| Recall with quarantined tests counted (raw) | 98.0% (n=1967) |
+| Recall with them left out (adjusted) | 99.0% (n=1851) |
+| Strict recall (unconfirmed as misses) | 98.8% |
+| Hits: selected, run everything, checks | 638, 857, 337 |
+| Misses | 19 |
+| Flaky, unconfirmed, unattributed | 230, 3, 93 |
+| Unavailable, errors, ignored | 0, 0, 18 |
+| Test files selected: median, p90 | 8.1%, 100.0% |
+| Plans that selected everything | 19.4% |
+| Plan time: first (cold), median, p90 | 1.26 s, 0.15 s, 0.44 s |
+| Recall on `pull_request` runs (strict) | 99.0% (98.8%) |
 
 Quarantined tests (declared in the bench config, applied only while the data bears them out):
 
@@ -36,16 +36,16 @@ Quarantined tests (declared in the bench config, applied only while the data bea
 
 Plans that selected everything, by cause:
 
-- `unreached packages/**`: 24
+- `unreached packages/**`: 29
+- `run-all package.json`: 22
+- `run-all tsconfig.packages.json`: 20
+- `run-all .github/**`: 18
 - `run-all tsconfig.base.json`: 18
-- `run-all tsconfig.packages.json`: 18
-- `run-all package.json`: 16
-- `run-all .github/**`: 13
-- `run-all packages/**`: 5
+- `run-all packages/**`: 9
+- `run-all pnpm-lock.yaml`: 5
 - `run-all vitest.config.ts`: 5
+- `unreached ai-docs/**`: 5
 - `unreached .agents/**`: 4
-- `run-all pnpm-workspace.yaml`: 2
-- `unreached .vscode/**`: 2
 
 Failed jobs no rule watches:
 
@@ -70,96 +70,81 @@ Misses:
 - run 31654685741 attempt 1: `packages/sql/mssql/test/Persistence.integration.test.ts`, changed `.changeset/scope-message-storage-clear-address.md, packages/effect/src/unstable/cluster/MessageStorage.ts, packages/effect/src/unstable/cluster/SqlMessageStorage.ts, packages/effect/test/cluster/MessageStorage.test.ts, packages/platform/node/test/cluster/MessageStorageTest.ts`
 - run 33689442404 attempt 1: `packages/platform/node/test/cluster/SqlRunnerStorage.integration.test.ts`, changed `.changeset/fix-openapi-client-form-url-encoding.md, packages/tools/openapi-generator/src/OpenApiTransformer.ts, packages/tools/openapi-generator/test/OpenApiGeneratorUrlEncoded.test.ts`
 - run 33872621422 attempt 1: `packages/sql/d1/test/Resolver.test.ts`, changed `.changeset/docgen-class-property-examples.md, packages/tools/docgen/src/Core.ts, packages/tools/docgen/test/Core.propertyExamples.fixtures.ts, packages/tools/docgen/test/Core.propertyExamples.test.ts`
+- run 34784797752 attempt 1: `packages/platform/node/test/cluster/SqlRunnerStorage.integration.test.ts`, changed `.changeset/multipart-binary-client-file-type.md, packages/tools/openapi-generator/src/JsonSchemaGenerator.ts, packages/tools/openapi-generator/src/OpenApiGenerator.ts, packages/tools/openapi-generator/test/OpenApiGenerator.test.ts`
+- run 34800474675 attempt 1: `packages/sql/mysql2/test/Persistence.integration.test.ts`, changed `.changeset/mcp-prompt-titles.md, .changeset/mcp-server-instructions.md, .changeset/strict-mcp-tool-inputs.md, packages/effect/src/unstable/ai/McpServer.ts, packages/effect/src/unstable/ai/Toolkit.ts`
+- run 34884391820 attempt 1: `packages/sql/pg/test/Client.integration.test.ts`, changed `.changeset/fix-deferred-handover-rpc-interruption.md, packages/effect/src/unstable/cluster/ClusterWorkflowEngine.ts, packages/effect/src/unstable/cluster/Entity.ts, packages/effect/src/unstable/cluster/internal/entityActivation.ts, packages/effect/src/unstable/cluster/internal/entityManager.ts`
+- run 35030682746 attempt 1: `packages/effect/test/Micro.test.ts`, changed `.changeset/cluster-v3-runtime-storage.md, packages/cluster/src/ClusterWorkflowEngine.ts, packages/cluster/src/Entity.ts, packages/cluster/src/EntityProxy.ts, packages/cluster/src/MessageStorage.ts`
+- run 35186498441 attempt 1: `packages/sql/mssql/test/Persistence.integration.test.ts`, changed `.changeset/yaml-scalar-sequence-conformance.md, packages/effect/src/unstable/encoding/Yaml.ts, packages/effect/test/unstable/encoding/Yaml.test.ts`
 
 ## pnpm/pnpm
 
-Window 2026-06-15 to 2026-09-12; dataset `bench/data/pnpm_pnpm.jsonl`, 4600 run attempts from 2026-06-25 to 2026-09-12. Fetch: `fetch partial: 300 new rows in out/data.jsonl; run again to continue`.
+Window 2026-06-22 to 2026-09-19; dataset `bench/data/pnpm_pnpm.jsonl`, 5500 run attempts from 2026-06-25 to 2026-09-19. Fetch: `fetch partial: 300 new rows in out/data.jsonl; run again to continue`.
 
 | Measure | Value |
 | --- | --- |
-| Runs replayed | 557 |
-| Attributed failures (gate 30) | 635 (met) |
+| Runs replayed | 597 |
+| Attributed failures (gate 30) | 680 (met) |
 | Recall | 100.0% |
 | Strict recall (unconfirmed as misses) | 100.0% |
-| Hits: selected, run everything, checks | 95, 539, 1 |
+| Hits: selected, run everything, checks | 95, 583, 2 |
 | Misses | 0 |
-| Flaky, unconfirmed, unattributed | 144, 0, 263 |
-| Unavailable, errors, ignored | 0, 0, 605 |
+| Flaky, unconfirmed, unattributed | 161, 0, 266 |
+| Unavailable, errors, ignored | 0, 0, 646 |
 | Test files selected: median, p90 | 100.0%, 100.0% |
-| Plans that selected everything | 85.1% |
-| Plan time: first (cold), median, p90 | 0.96 s, 0.32 s, 0.37 s |
+| Plans that selected everything | 85.5% |
+| Plan time: first (cold), median, p90 | 0.75 s, 0.33 s, 0.39 s |
 | Recall on `pull_request` runs (strict) | 100.0% (100.0%) |
 
 Plans that selected everything, by cause:
 
-- `unreached pnpm/**`: 186
-- `run-all pnpm-lock.yaml`: 132
+- `unreached pnpm/**`: 202
+- `run-all pnpm-lock.yaml`: 144
+- `run-all .github/**`: 34
 - `unreached Cargo.lock`: 34
-- `run-all .github/**`: 29
 - `unreached pacquet/**`: 19
 - `unreached .gitignore`: 14
 - `unreached cspell.json`: 14
 - `run-all package.json`: 9
-- `run-all pnpm-workspace.yaml`: 5
+- `run-all pnpm-workspace.yaml`: 7
 - `unreached .typos.toml`: 1
 
 ## vitest-dev/vitest
 
-Window 2026-08-12 to 2026-11-09; dataset `bench/data/vitest-dev_vitest.jsonl`, 2811 run attempts from 2026-06-21 to 2026-11-09. Fetch: `fetch partial: 300 new rows in out/data.jsonl; run again to continue`.
+Window 2026-09-09 to 2026-12-07; dataset `bench/data/vitest-dev_vitest.jsonl`, 3551 run attempts from 2026-06-21 to 2026-12-07. Fetch: `fetch complete: 140 new rows in out/data.jsonl`.
 
 | Measure | Value |
 | --- | --- |
-| Runs replayed | 1039 |
-| Attributed failures (gate 30) | 874 (met) |
+| Runs replayed | 883 |
+| Attributed failures (gate 30) | 791 (met) |
 | Recall | 99.5% |
-| Recall with quarantined tests counted (raw) | 97.1% (n=1414) |
-| Recall with them left out (adjusted) | 99.5% (n=874) |
-| Strict recall (unconfirmed as misses) | 99.3% |
-| Hits: selected, run everything, checks | 678, 101, 91 |
+| Recall with quarantined tests counted (raw) | 98.1% (n=1297) |
+| Recall with them left out (adjusted) | 99.5% (n=791) |
+| Strict recall (unconfirmed as misses) | 99.2% |
+| Hits: selected, run everything, checks | 542, 144, 101 |
 | Misses | 4 |
-| Flaky, unconfirmed, unattributed | 126, 2, 1139 |
-| Unavailable, errors, ignored | 0, 0, 1652 |
+| Flaky, unconfirmed, unattributed | 146, 2, 524 |
+| Unavailable, errors, ignored | 0, 0, 1717 |
 | Test files selected: median, p90 | 98.4%, 100.0% |
-| Plans that selected everything | 27.0% |
-| Plan time: first (cold), median, p90 | 0.67 s, 0.11 s, 0.20 s |
-| Recall on `pull_request` runs (strict) | 99.5% (99.3%) |
+| Plans that selected everything | 31.1% |
+| Plan time: first (cold), median, p90 | 0.57 s, 0.12 s, 0.21 s |
+| Recall on `pull_request` runs (strict) | 99.5% (99.2%) |
 
 Quarantined tests (declared in the bench config, applied only while the data bears them out):
 
-- `test/typescript/test/typechecker.test.ts` in jobs `^Test: unit, node-24, windows-latest$`: stale, 0 failures absorbed (0 would-be hits, 0 would-be misses), 0 pull requests, until 2026-12-31. Fails only on the Windows unit job (its out-of-memory crash and missing-command cases): 60 failures across 36 pull requests from June to August 2026, while the same job passed 356 times and no other job ever failed it.
+- `test/typescript/test/typechecker.test.ts` in jobs `^Test: unit, node-24, windows-latest$`: unverified, 0 failures absorbed (0 would-be hits, 0 would-be misses), 2 pull requests, until 2026-12-31. Fails only on the Windows unit job (its out-of-memory crash and missing-command cases): 60 failures across 36 pull requests from June to August 2026, while the same job passed 356 times and no other job ever failed it.
 
 Plans that selected everything, by cause:
 
-- `run-all .github/**`: 146
-- `run-all package.json`: 43
-- `run-all pnpm-lock.yaml`: 25
-- `run-all pnpm-workspace.yaml`: 22
+- `run-all .github/**`: 120
+- `run-all pnpm-lock.yaml`: 58
+- `run-all package.json`: 37
+- `run-all pnpm-workspace.yaml`: 24
 - `unreached .gitattributes`: 14
-- `run-all test/**`: 8
-- `unreached eslint.config.js`: 4
 - `unreached .gitignore`: 3
 - `unreached test/**`: 2
 - `run-all packages/**`: 1
-
-Failed jobs no rule watches:
-
-- `Browser: chromium, macos-latest`: 1
-- `Browser: chromium, windows-latest`: 1
-- `lint`: 1
-- `test (macos-14, 20)`: 1
-- `test (ubuntu-latest, 18)`: 1
-- `test (ubuntu-latest, 20)`: 1
-- `test (ubuntu-latest, 22)`: 1
-- `test (windows-latest, 20)`: 1
-- `test-browser (chrome, chromium)`: 1
-- `test-browser (edge, webkit)`: 1
-- `test-browser (firefox, firefox)`: 1
-- `test-browser-windows (chrome, chromium)`: 1
-- `test-browser-windows (edge, webkit)`: 1
-- `test-ui`: 1
-- `test-ui-e2e (macos-14)`: 1
-- `test-ui-e2e (ubuntu-latest)`: 1
-- `test-ui-e2e (windows-latest)`: 1
+- `unreached .oxfmtrc.jsonc`: 1
+- `unreached .oxlintrc.jsonc`: 1
 
 Misses:
 
