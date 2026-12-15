@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.21.3 (2026-12-15)
+
+An install fix for Windows and patched dependencies. No new flag or config key.
+
+### Fixed
+
+- The npm package did not install on Windows when `npm install` was started from PowerShell 7. The install unzips the release with Windows PowerShell's `Expand-Archive`, and Windows PowerShell started from PowerShell 7 inherits a `PSModulePath` that loads PowerShell 7's Archive module. Its 1.2.7 release calls an `ExtractToDirectory` overload .NET Framework lacks, so the unzip failed, the error did not change the exit code, and the install reported success with no binary in place. The unzip now runs without `PSModulePath`, so Windows PowerShell loads its own modules, and stops on any error, so a failed unzip fails the install ([#316](https://github.com/mahkassem/fairlead/pull/316)).
+
+### Security
+
+- `serde_json` moves to 1.0.157, which closes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659, published after 0.21.2. `serde` 1.0.229 and `pin-project-lite` 0.2.17, since yanked, move to 1.0.230 and 0.2.19 ([#316](https://github.com/mahkassem/fairlead/pull/316)).
+- Ten other dependencies are updated ([#314](https://github.com/mahkassem/fairlead/pull/314)). `oxc_resolver` stays at 11.24.3: 11.25.0 accepts a `tsconfig.json` whose `extends` names a package that isn't installed, and a file under it would stop falling back to its whole module, so a test reached only through an alias that tsconfig declares would no longer be selected.
+
 ## 0.21.2 (2026-11-16)
 
 A replay that finishes, and two gaps in the merge check. No new flag or config key.

@@ -16,7 +16,7 @@ jobs:
           fetch-depth: 0                                    # history for the merge base
           persist-credentials: false
       - id: plan
-        uses: mahkassem/fairlead@v0.21.2
+        uses: mahkassem/fairlead@v0.21.3
         with:
           command: >-
             ci plan --format github

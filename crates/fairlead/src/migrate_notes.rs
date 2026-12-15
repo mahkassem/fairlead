@@ -359,6 +359,13 @@ pub const RELEASES: &[(&str, &[Note])] = &[
             applies: always,
         }],
     ),
+    (
+        "0.21.3",
+        &[Note {
+            text: "Nothing to change in your files. The npm package now installs on Windows when `npm install` is started from PowerShell 7; before, the unzip failed and the install reported success with no binary. The release also takes `serde_json` 1.0.157, which closes three advisories.",
+            applies: always,
+        }],
+    ),
 ];
 
 /// Config tables and keys by the release that added them. The top-level
