@@ -52,6 +52,11 @@ pub struct Report {
     pub hits_run_all: usize,
     pub hits_check: usize,
     pub misses: Vec<Miss>,
+    /// Failures in a suite the plan left for a later stage, apart from
+    /// misses: the plan says that stage runs them.
+    pub deferred: usize,
+    /// How many of them each waiting runner accounts for.
+    pub deferred_by: BTreeMap<String, usize>,
     pub flaky: usize,
     pub unconfirmed: usize,
     pub unattributed: usize,
@@ -223,6 +228,10 @@ pub fn report(repo: &str, window: &Window, min_failures: u32, replayed: &Replaye
             .filter(|f| f.outcome == Outcome::Hit && f.hit_by == Some(by))
             .count()
     };
+    let mut deferred_by = BTreeMap::new();
+    for f in (replayed.failures.iter()).filter(|f| f.outcome == Outcome::Deferred) {
+        *deferred_by.entry(f.why.clone()).or_insert(0) += 1;
+    }
     let mut unwatched = BTreeMap::new();
     for f in replayed
         .failures
@@ -301,6 +310,8 @@ pub fn report(repo: &str, window: &Window, min_failures: u32, replayed: &Replaye
         widened_by,
         first_plan_seconds: seconds.first().copied(),
         misses,
+        deferred: count(Outcome::Deferred),
+        deferred_by,
         comparison: None,
     }
 }
@@ -428,13 +439,24 @@ pub fn text(r: &Report) -> String {
     }
     let _ = writeln!(
         out,
-        "  hits {} (selected {}, run_all {}, checks {})  misses {}",
+        "  hits {} (selected {}, run_all {}, checks {})  misses {}  deferred {}",
         r.hits,
         r.hits_selected,
         r.hits_run_all,
         r.hits_check,
-        r.misses.len()
+        r.misses.len(),
+        r.deferred
     );
+    if r.deferred > 0 {
+        let by: Vec<String> = (r.deferred_by.iter())
+            .map(|(why, n)| format!("{n}: {why}"))
+            .collect();
+        let _ = writeln!(
+            out,
+            "  deferred, not counted in recall: the plan left their suite for a later stage ({})",
+            by.join("; ")
+        );
+    }
     let _ = writeln!(
         out,
         "  flaky {}  unconfirmed {}  unattributed {}  unavailable {}  errors {}  ignored {}",

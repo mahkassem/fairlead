@@ -760,7 +760,7 @@ fn a_clone_whose_remote_names_the_repository_is_read_in_any_spelling() {
 
 #[test]
 fn a_mirror_that_holds_the_run_head_is_read_whatever_its_remote_is_called() {
-    let clone = clone_with_remote("mirror", Some("https://git.example.com/mirrors/thing.git"));
+    let clone = clone_with_remote("mirror", Some("https://localhost:1/mirrors/thing.git"));
     let identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
     let commit = [
         &identity[..],

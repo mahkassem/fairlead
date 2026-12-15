@@ -2,7 +2,7 @@
 //! planned from the merge base of its base and head, and every failing test
 //! file and check it names is classed against that plan.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::Instant;
 
@@ -27,6 +27,9 @@ pub enum Outcome {
     Hit,
     /// Not in the plan, and nothing explains it away.
     Miss,
+    /// Not in the plan because its runner waits for a later stage, by its
+    /// `from` or, for a whole suite, its `all_from`: that stage owes it.
+    Deferred,
     /// Another attempt of the same run passed the same job, or the job
     /// failed on a timeout with no assertion failing.
     Flaky,
@@ -84,7 +87,8 @@ pub struct Failure {
     pub target: Target,
     pub outcome: Outcome,
     pub hit_by: Option<HitBy>,
-    /// For a hit, why the plan had it, as `plan --explain` words it.
+    /// For a hit, why the plan had it, as `plan --explain` words it; for a
+    /// deferred failure, which runner waits and for which stage.
     pub why: String,
     /// What a quarantined or inherited failure would have been.
     pub judged: Option<Outcome>,
@@ -258,6 +262,18 @@ fn in_plan(plan: &Plan, target: &Target) -> Option<HitBy> {
     }
 }
 
+/// For a test the plan left out, the runner that waits and the stage it
+/// waits for, when its runner is one the plan defers.
+fn waits_for(plan: &Plan, runners: &BTreeMap<String, String>, target: &Target) -> Option<String> {
+    let Target::Test(path) = target else {
+        return None;
+    };
+    let runner = runners.get(path)?;
+    let d = (plan.deferred.iter())
+        .find(|d| &d.id == runner && d.kind == fairlead_core::plan::InvocationKind::Runner)?;
+    Some(format!("`{runner}` waits for the {} stage", d.from))
+}
+
 fn waits_whole(plan: &Plan) -> bool {
     plan.deferred
         .iter()
@@ -268,10 +284,12 @@ fn listed(plan: &Plan, path: &str) -> bool {
     plan.tests.iter().any(|t| t.path == path)
 }
 
-/// A plan at a commit, with the test files the tree had.
+/// A plan at a commit, with the test files the tree had and the runner
+/// each belongs to.
 struct PlanAt {
     plan: Plan,
     tests: BTreeSet<String>,
+    runners: BTreeMap<String, String>,
     seconds: f64,
 }
 
@@ -300,12 +318,14 @@ impl Replayer<'_> {
             &scan.packages,
             &self.config.modules,
         )?;
-        let tests: BTreeSet<String> =
-            fairlead_tests::testfiles::discover(&scan.tree, self.config, &modules)?
-                .tests
-                .into_iter()
-                .map(|t| t.path)
-                .collect();
+        let found = fairlead_tests::testfiles::discover(&scan.tree, self.config, &modules)?.tests;
+        let runners: BTreeMap<String, String> = (found.iter())
+            .filter_map(|t| {
+                let runner = self.config.tests.runners.items().get(t.runner?)?;
+                Some((t.path.clone(), runner.id.clone()))
+            })
+            .collect();
+        let tests: BTreeSet<String> = found.into_iter().map(|t| t.path).collect();
         let input = Input {
             base_files: fairlead_tests::planner::base_files(&self.worktree.path, base, &changes),
             everything: None,
@@ -321,6 +341,7 @@ impl Replayer<'_> {
         Ok(PlanAt {
             plan,
             tests,
+            runners,
             seconds: started.elapsed().as_secs_f64(),
         })
     }
@@ -634,6 +655,7 @@ fn judge(r: &Replayer, row: &Row, base: &str, failed: Vec<&Job>, all: &[&Row], o
     let PlanAt {
         plan,
         tests,
+        runners,
         seconds,
     } = match r.plan_between(base, &row.head_sha) {
         Ok(p) => p,
@@ -681,12 +703,18 @@ fn judge(r: &Replayer, row: &Row, base: &str, failed: Vec<&Job>, all: &[&Row], o
         let mut retried = None;
         for target in found {
             let hit_by = in_plan(&plan, &target);
+            let waits = hit_by
+                .is_none()
+                .then(|| waits_for(&plan, &runners, &target))
+                .flatten();
             let outcome = if target == Target::Job {
                 Outcome::Unattributed
             } else if flaky {
                 Outcome::Flaky
             } else if hit_by.is_some() {
                 Outcome::Hit
+            } else if waits.is_some() {
+                Outcome::Deferred
             } else if *retried
                 .get_or_insert_with(|| passed_with_same_change(r, row, base, job, all))
             {
@@ -696,10 +724,14 @@ fn judge(r: &Replayer, row: &Row, base: &str, failed: Vec<&Job>, all: &[&Row], o
             };
             let why = hit_by.map(|by| why_hit(&plan, &target, by, &widened));
             record(out, row, &job.name, target, outcome, "", &changed);
-            if outcome == Outcome::Hit {
-                let last = out.failures.last_mut().expect("just recorded");
-                last.hit_by = hit_by;
-                last.why = why.unwrap_or_default();
+            let last = out.failures.last_mut().expect("just recorded");
+            match outcome {
+                Outcome::Hit => {
+                    last.hit_by = hit_by;
+                    last.why = why.unwrap_or_default();
+                }
+                Outcome::Deferred => last.why = waits.unwrap_or_default(),
+                _ => {}
             }
         }
     }
