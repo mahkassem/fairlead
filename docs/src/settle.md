@@ -119,6 +119,7 @@ downloads them and settles:
 
 ```yaml
 settle:
+  name: ${{ github.event.pull_request.draft && 'settle (draft)' || 'settle' }}
   needs: [plan, checks, e2e]
   if: always()
   runs-on: ubuntu-latest
@@ -139,7 +140,18 @@ settle:
 - `--needs` lets the check see a cancelled run: a job GitHub cancelled never finished, so nothing it left counts and
   the check fails.
 - `fetch-depth: 0` gives it the history it needs to compare the plan's base with the change's.
-- Mark the job as a required check under the branch's protection rules. A check nobody requires is advice.
+- Mark the job as a required check under the branch's protection rules, by the name `settle`. A check nobody requires
+  is advice.
+- *Since 0.22.0:* `name:` gives a draft's result a name of its own. A draft's plan leaves its tests for the ready stage,
+  so its `settle` passes without them, rightly. When the draft is marked ready, a new run starts on the same commit,
+  but its `settle` job is only made when the jobs it needs end, and until then the draft's green result was the only
+  one of that name: a rule that required it let a pull request marked ready and merged at once through with its tests
+  unproved. With the draft's result named apart, the required name has no result until the ready run reports one, and
+  GitHub holds the merge. `fairlead setup --check` leaves its `ci` item open while a workflow that runs the check
+  doesn't name the job this way, and `fairlead ci workflow --write` writes the name.
+- *Since 0.22.0:* a run whose planning job ended before it uploaded the plan is not settled, and says so: `there is no
+  plan at ...`. A download step that names one artifact fails when that artifact is missing, and the job ends before
+  the check can say why; download them all, as above, or by `pattern`, or give that step `continue-on-error: true`.
 
 `--out` writes the record as JSON: what is settled and by what, what is not and why, and what waits. The checkout
 keeps the newest twenty under its git folder.

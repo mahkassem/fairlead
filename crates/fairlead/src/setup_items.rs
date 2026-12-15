@@ -637,6 +637,13 @@ fn ci(repo: &Path, config: &Config, track: Track) -> Item {
             "add a step that runs `fairlead guard check` to a workflow",
         ),
     };
+    if config.ci.settle && profile == Profile::Full && !score_cmd::settle_named_by_stage(repo) {
+        return open(
+            "ci",
+            "the job that runs `fairlead ci settle` reports under one name on a draft and on a ready pull request, so for the seconds after a draft is marked ready, a rule that requires it reads the draft's green result while the new run still works",
+            "name the job `${{ github.event.pull_request.draft && 'settle (draft)' || 'settle' }}` and require `settle`",
+        );
+    }
     if score_cmd::ci_runs(repo, profile) {
         let settles = match config.ci.settle {
             true => ", and `fairlead ci settle` collects what the gate owes",

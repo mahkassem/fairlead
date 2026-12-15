@@ -50,6 +50,14 @@ pub struct SettleArgs {
 
 pub fn run(args: SettleArgs, cwd: &Path) -> Result<ExitCode, String> {
     let path = args.plan.unwrap_or_else(crate::ci_cmd::default_out);
+    // The job that plans uploads the plan, so one that ended before planning leaves none.
+    if !cwd.join(&path).exists() {
+        eprintln!(
+            "fairlead: not settled: there is no plan at {}: the job that plans and uploads it ended before it did, so nothing the change owes was run; that job's log says why",
+            path.display()
+        );
+        return Ok(ExitCode::FAILURE);
+    }
     let plan = crate::ci_cmd::read_plan(cwd, &path)?;
     let root = crate::graph_cmd::repo_root(cwd);
     belongs(&plan, &root)?;
