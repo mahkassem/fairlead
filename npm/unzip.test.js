@@ -26,7 +26,18 @@ test("the paths go in the environment, not the command", () => {
   assert.strictEqual(options.env.FAIRLEAD_DEST, dest);
 });
 
-test("PowerShell unzips into a folder with a space", { skip: process.platform !== "win32" }, () => {
+/** Every file under `dir`, relative to it, with forward slashes. */
+function filesUnder(dir) {
+  return fs
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => path.relative(dir, path.join(e.parentPath ?? e.path, e.name)).split(path.sep).join("/"));
+}
+
+// The zip is made with Compress-Archive, whose layout for a folder differs between
+// releases of PowerShell's Archive module, so the test looks for the file rather
+// than at one path: what it proves is that the unzip ran and wrote it under `dest`.
+test("PowerShell unzips into a folder with a space", { skip: process.platform !== "win32" }, (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "fairlead unzip "));
   try {
     const src = path.join(root, "release x", "fairlead-x");
@@ -40,14 +51,24 @@ test("PowerShell unzips into a folder with a space", { skip: process.platform !=
       "Compress-Archive -LiteralPath $env:SRC -DestinationPath $env:ZIP",
     ], { env: { ...process.env, SRC: src, ZIP: zip } });
     assert.strictEqual(pack.status, 0, String(pack.stderr));
+    const entries = spawnSync("powershell.exe", [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::OpenRead($env:ZIP).Entries.FullName",
+    ], { env: { ...process.env, ZIP: zip } });
+    t.diagnostic(`zip entries: ${String(entries.stdout).trim().split(/\r?\n/).join(", ")}`);
 
     const dest = path.join(root, "Some User", "node_modules", ".bin_real-x");
     fs.mkdirSync(dest, { recursive: true });
     const { file, args, options } = expandArchive(zip, dest);
     const result = spawnSync(file, args, options);
     assert.strictEqual(result.status, 0, String(result.stderr));
-    const out = fs.readFileSync(path.join(dest, "fairlead-x", "fairlead.exe"), "utf8");
-    assert.strictEqual(out, "ok");
+    const found = filesUnder(dest);
+    t.diagnostic(`unzipped: ${found.join(", ") || "nothing"}`);
+    const exe = found.filter((f) => path.posix.basename(f) === "fairlead.exe");
+    assert.strictEqual(exe.length, 1, `fairlead.exe under ${dest}: ${found.join(", ") || "nothing at all"}`);
+    assert.strictEqual(fs.readFileSync(path.join(dest, exe[0]), "utf8"), "ok");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
