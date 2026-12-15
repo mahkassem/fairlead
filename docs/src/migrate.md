@@ -530,6 +530,15 @@ dataset should do it in a step that runs `if: always()`: a fetch that ran
 out of time or API budget then moves the next one forward
 ([Replay](replay.md#replay-fetch)).
 
+### To 0.21.3
+
+Migrate updates nothing in your files. 0.21.3 fixes the npm package's
+install on Windows when `npm install` runs from PowerShell 7: Windows
+PowerShell, which does the unzip, loaded PowerShell 7's Archive module,
+failed, and exited 0, so the install reported success with no binary in
+place. It also takes `serde_json` 1.0.157, which closes three advisories
+published after 0.21.2.
+
 ## Going back to an older release
 
 Install the older release, then run its `hooks uninstall` and

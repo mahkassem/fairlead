@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: mahkassem/fairlead@v0.21.2
+      - uses: mahkassem/fairlead@v0.21.3
         with:
           command: pr check
 ```
