@@ -406,15 +406,22 @@ class Package {
 // text, so a path with a space in it, such as a user folder, split in two and
 // the install failed. The paths go in the environment instead.
 function expandArchive(zip, dest) {
+  const env = { ...process.env, FAIRLEAD_ZIP: zip, FAIRLEAD_DEST: dest };
+  // Started from PowerShell 7, Windows PowerShell inherits a module path that loads
+  // 7's Archive module, which it cannot run; without the variable it uses its own.
+  for (const name of Object.keys(env)) {
+    if (name.toLowerCase() === "psmodulepath") delete env[name];
+  }
   return {
     file: "powershell.exe",
     args: [
       "-NoProfile",
       "-NonInteractive",
       "-Command",
-      "Expand-Archive -LiteralPath $env:FAIRLEAD_ZIP -DestinationPath $env:FAIRLEAD_DEST -Force",
+      // A failed unzip is otherwise a non-terminating error, and the exit code says 0.
+      "$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath $env:FAIRLEAD_ZIP -DestinationPath $env:FAIRLEAD_DEST -Force",
     ],
-    options: { env: { ...process.env, FAIRLEAD_ZIP: zip, FAIRLEAD_DEST: dest } },
+    options: { env },
   };
 }
 

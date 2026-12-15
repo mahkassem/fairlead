@@ -26,7 +26,22 @@ test("the paths go in the environment, not the command", () => {
   assert.strictEqual(options.env.FAIRLEAD_DEST, dest);
 });
 
-test("PowerShell unzips into a folder with a space", { skip: process.platform !== "win32" }, () => {
+test("Windows PowerShell gets its own module path, and an error stops it", () => {
+  const before = process.env.PSModulePath;
+  process.env.PSModulePath = "C:\\Program Files\\PowerShell\\7\\Modules";
+  try {
+    const { args, options } = expandArchive("a.zip", "out");
+    const names = Object.keys(options.env).map((n) => n.toLowerCase());
+    assert.ok(!names.includes("psmodulepath"), "PSModulePath reached Windows PowerShell");
+    assert.match(args[args.length - 1], /^\$ErrorActionPreference = 'Stop'; Expand-Archive /);
+  } finally {
+    if (before === undefined) delete process.env.PSModulePath;
+    else process.env.PSModulePath = before;
+  }
+});
+
+// CI runs this under PowerShell 7, whose module path is the one that broke the unzip.
+test("PowerShell unzips into a folder with a space", { skip: process.platform !== "win32" }, (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "fairlead unzip "));
   try {
     const src = path.join(root, "release x", "fairlead-x");
@@ -45,6 +60,7 @@ test("PowerShell unzips into a folder with a space", { skip: process.platform !=
     fs.mkdirSync(dest, { recursive: true });
     const { file, args, options } = expandArchive(zip, dest);
     const result = spawnSync(file, args, options);
+    t.diagnostic(`expand status ${result.status}; stderr: ${String(result.stderr).trim() || "-"}`);
     assert.strictEqual(result.status, 0, String(result.stderr));
     const out = fs.readFileSync(path.join(dest, "fairlead-x", "fairlead.exe"), "utf8");
     assert.strictEqual(out, "ok");
