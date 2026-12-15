@@ -594,6 +594,7 @@ pub fn fetch_into(
     } else {
         opts.events.iter().map(String::as_str).collect()
     };
+    let mut listed: Vec<(&str, Value)> = Vec::new();
     for event in events {
         if !KNOWN_EVENTS.contains(&event) {
             return Stop::Error(format!(
@@ -616,41 +617,44 @@ pub fn fetch_into(
         } else {
             String::new()
         };
-        let listed = match runs(http, opts, event, &branch) {
-            Ok(r) => r,
+        match runs(http, opts, event, &branch) {
+            Ok(runs) => listed.extend(runs.into_iter().map(|r| (event, r))),
             Err(e) => return Stop::Error(e),
-        };
-        let total = listed.len();
-        for (at, run) in listed.into_iter().enumerate() {
-            // A long fetch is silent otherwise, and a wait reads as a hang.
-            if at > 0 && at % EVERY == 0 {
-                eprintln!("fetch: {at} of {total} {event} runs read");
+        }
+    }
+    // Newest first, across events: a fetch cut short by `--limit`, the time
+    // or the budget has the recent runs, and the next one goes further back.
+    listed.sort_by(|a, b| str_of(&b.1, "created_at").cmp(str_of(&a.1, "created_at")));
+    let total = listed.len();
+    for (at, (event, run)) in listed.into_iter().enumerate() {
+        // A long fetch is silent otherwise, and a wait reads as a hang.
+        if at > 0 && at % EVERY == 0 {
+            eprintln!("fetch: {at} of {total} runs read, newest first");
+        }
+        let id = run.get("id").and_then(Value::as_u64).unwrap_or(0);
+        let attempts = run.get("run_attempt").and_then(Value::as_u64).unwrap_or(1) as u32;
+        for attempt in 1..=attempts {
+            // A run can shift onto the next page while listing.
+            if !seen.insert((id, attempt)) {
+                continue;
             }
-            let id = run.get("id").and_then(Value::as_u64).unwrap_or(0);
-            let attempts = run.get("run_attempt").and_then(Value::as_u64).unwrap_or(1) as u32;
-            for attempt in 1..=attempts {
-                // A run can shift onto the next page while listing.
-                if !seen.insert((id, attempt)) {
-                    continue;
-                }
-                if opts.limit.is_some_and(|l| kept >= l) {
-                    return Stop::Limit;
-                }
-                if !clone_checked {
-                    clone_checked = true;
-                    if let Err(e) = clone_is_of(opts, &run) {
-                        return Stop::Error(e);
-                    }
-                }
-                let row = match row_of(http, opts, &run, event, attempt, &mut lookups) {
-                    Ok(row) => row,
-                    Err(e) => return Stop::Error(e),
-                };
-                if let Err(e) = keep(row) {
+            if opts.limit.is_some_and(|l| kept >= l) {
+                return Stop::Limit;
+            }
+            if !clone_checked {
+                clone_checked = true;
+                if let Err(e) = clone_is_of(opts, &run) {
                     return Stop::Error(e);
                 }
-                kept += 1;
             }
+            let row = match row_of(http, opts, &run, event, attempt, &mut lookups) {
+                Ok(row) => row,
+                Err(e) => return Stop::Error(e),
+            };
+            if let Err(e) = keep(row) {
+                return Stop::Error(e);
+            }
+            kept += 1;
         }
     }
     Stop::Complete
