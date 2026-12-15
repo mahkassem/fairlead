@@ -63,9 +63,18 @@ test("PowerShell unzips into a folder with a space", { skip: process.platform !=
     fs.mkdirSync(dest, { recursive: true });
     const { file, args, options } = expandArchive(zip, dest);
     const result = spawnSync(file, args, options);
+    t.diagnostic(`expand status ${result.status}; stdout: ${String(result.stdout).trim() || "-"}; stderr: ${String(result.stderr).trim() || "-"}`);
     assert.strictEqual(result.status, 0, String(result.stderr));
     const found = filesUnder(dest);
     t.diagnostic(`unzipped: ${found.join(", ") || "nothing"}`);
+    t.diagnostic(`under the temp folder: ${filesUnder(root).join(", ")}`);
+    const ps = spawnSync("powershell.exe", [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "$PSVersionTable.PSVersion.ToString(); (Get-Command Expand-Archive).Module.Version.ToString(); (Get-Command Expand-Archive).Module.Path",
+    ]);
+    t.diagnostic(`powershell, archive module: ${String(ps.stdout).trim().split(/\r?\n/).join(" | ")}`);
     const exe = found.filter((f) => path.posix.basename(f) === "fairlead.exe");
     assert.strictEqual(exe.length, 1, `fairlead.exe under ${dest}: ${found.join(", ") || "nothing at all"}`);
     assert.strictEqual(fs.readFileSync(path.join(dest, exe[0]), "utf8"), "ok");
