@@ -789,3 +789,39 @@ fn a_mirror_that_holds_the_run_head_is_read_whatever_its_remote_is_called() {
     let (rows, stop) = fetch(&http, &options, &BTreeSet::new());
     assert_eq!((rows.len(), stop), (1, Stop::Complete));
 }
+
+/// Run 11 and, five days later, run 13, listed oldest first as no week's
+/// listing promises otherwise.
+fn two_dates() -> Recorded {
+    let mut http = api();
+    http.responses.insert(
+        "/repos/o/r/actions/runs".into(),
+        json!({ "total_count": 2, "workflow_runs": [
+            { "id": 11, "name": "ci", "head_sha": "aaa", "head_branch": "feature", "run_attempt": 1, "created_at": "2026-09-20T10:00:00Z" },
+            { "id": 13, "name": "ci", "head_sha": "ccc", "head_branch": "other", "run_attempt": 1, "created_at": "2026-09-25T10:00:00Z" }
+        ]}),
+    );
+    http.responses.insert(
+        "/repos/o/r/actions/runs/13/attempts/1/jobs".into(),
+        json!({ "jobs": [{ "id": 105, "name": "test", "conclusion": "success", "steps": [] }] }),
+    );
+    http.responses.insert(
+        "/repos/o/r/commits/ccc/pulls".into(),
+        json!([{ "number": 9, "base": { "ref": "main" } }]),
+    );
+    http
+}
+
+#[test]
+fn a_capped_fetch_takes_the_newest_runs_first_and_the_next_goes_further_back() {
+    let only_prs = |limit| Options {
+        events: vec!["pull_request".into()],
+        ..opts(Some(limit))
+    };
+    let (first, stop) = fetch(&two_dates(), &only_prs(1), &BTreeSet::new());
+    assert_eq!(stop, Stop::Limit);
+    assert_eq!(first.iter().map(|r| r.run_id).collect::<Vec<_>>(), [13]);
+    let seen: BTreeSet<(u64, u32)> = first.iter().map(|r| (r.run_id, r.attempt)).collect();
+    let (next, _) = fetch(&two_dates(), &only_prs(1), &seen);
+    assert_eq!(next.iter().map(|r| r.run_id).collect::<Vec<_>>(), [11]);
+}
