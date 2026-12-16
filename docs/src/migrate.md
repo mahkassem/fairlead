@@ -539,6 +539,25 @@ failed, and exited 0, so the install reported success with no binary in
 place. It also takes `serde_json` 1.0.157, which closes three advisories
 published after 0.21.2.
 
+### To 0.22.0
+
+Migrate rewrites a generated `fairlead-insights.yml`, which now keeps its
+replay dataset in the Actions cache and uploads it as an artifact. Two
+things it can't change:
+
+- **With `phase = "early"` or `"testing"`,** a runner with no `all_from`
+  no longer waits whole when a change reaches most of its suite: it runs
+  what the change reaches. That's what you want for a fast suite. For a
+  slow one that relied on the phase alone, such as end-to-end, set
+  `all_from = "full"` on its runner; a change reaching most of it then
+  waits as before, except for the test files the change edits, which run
+  ([Whole suites at a later stage](plan.md#whole-suites-at-a-later-stage)).
+- **With `settle = true`,** run `fairlead ci workflow --write` again, or
+  in your own workflow name the merge check's job
+  `${{ github.event.pull_request.draft && 'settle (draft)' || 'settle' }}`,
+  and keep `settle` as the required check. `fairlead setup --check` keeps
+  its `ci` item open until you do ([The merge check](settle.md)).
+
 ## Going back to an older release
 
 Install the older release, then run its `hooks uninstall` and

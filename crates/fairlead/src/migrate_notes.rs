@@ -64,6 +64,24 @@ fn has_empty_list_override(cx: &Context) -> bool {
         .any(|w| w.message.contains("replace = []"))
 }
 
+/// Whether the phase leaves some runner's whole suite for a later stage.
+fn phase_defers_a_runner(cx: &Context) -> bool {
+    let config = &cx.loaded.config;
+    matches!(
+        config.phase,
+        Some(fairlead_core::config::Phase::Early | fairlead_core::config::Phase::Testing)
+    ) && config
+        .tests
+        .runners
+        .items()
+        .iter()
+        .any(|r| r.all_from.is_none())
+}
+
+fn settles(cx: &Context) -> bool {
+    cx.loaded.config.ci.settle
+}
+
 fn uses_replay(cx: &Context) -> bool {
     set(cx, "replay")
 }
@@ -365,6 +383,19 @@ pub const RELEASES: &[(&str, &[Note])] = &[
             text: "Nothing to change in your files. The npm package now installs on Windows when `npm install` is started from PowerShell 7; before, the unzip failed and the install reported success with no binary. The release also takes `serde_json` 1.0.157, which closes three advisories.",
             applies: always,
         }],
+    ),
+    (
+        "0.22.0",
+        &[
+            Note {
+                text: "The phase alone no longer makes a suite wait whole: a runner with no `all_from` now runs what a change reaches of it, however much, where it used to wait for the full stage once a change reached `plan.whole_share` of it. Give a slow suite's runner `all_from = \"full\"` to keep it waiting whole; the test files a change edits run even then (see Whole suites at a later stage).",
+                applies: phase_defers_a_runner,
+            },
+            Note {
+                text: "Run `fairlead ci workflow --write` again, or in a workflow of your own name the merge check's job `${{ github.event.pull_request.draft && 'settle (draft)' || 'settle' }}`, so a draft's green result can't stand for the ready pull request's. Keep `settle` as the required check (see The merge check).",
+                applies: settles,
+            },
+        ],
     ),
 ];
 

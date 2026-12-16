@@ -145,7 +145,7 @@ repositories are on the way
 
 ## What it does
 
-This README documents Fairlead 0.21.3. Each command, by what it's for:
+This README documents Fairlead 0.22.0. Each command, by what it's for:
 
 - **Setting a repository up:** `setup` and `guide`. *Since 0.20.0:* `setup`
   writes a first config when there is none, installs the agent hooks and the
@@ -247,12 +247,14 @@ The [quick start](#quick-start) shows the first few, and the
 
 ## Status
 
-Pre-alpha. The latest release, v0.21.3, fixes the npm install on Windows
-when it is started from PowerShell 7, where the unzip failed and the
-install said it had worked, and takes the patched `serde_json`. The one
-before it made a replay one that finishes: `fairlead replay fetch` keeps
-each row as it reads it, retries a transfer that failed, and refuses a
-clone of some other repository. 0.21.1 fixed what the first live runs of
+Pre-alpha. The latest release, v0.22.0, runs the test files a change
+edits even when their suite waits for the nightly run, and stops the
+project's phase alone from leaving a fast suite out whole. Replay counts a
+failure in such a waiting suite as deferred rather than a miss and reads
+the newest runs first, and the merge check's job is named by stage, so a
+draft's green result can't stand for the ready one. 0.21.3 fixed the npm
+install on Windows started from PowerShell 7, and 0.21.2 made a replay one
+that finishes. 0.21.1 fixed what the first live runs of
 0.21.0 showed: a skill offer names the tool whose use is counted,
 and three lines that misled read plainly. 0.21.0 added the
 merge check: `fairlead ci settle` fails a pull request when a step the
