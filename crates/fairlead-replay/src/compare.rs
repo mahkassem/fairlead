@@ -173,7 +173,7 @@ pub struct Moved {
     pub head_sha: String,
     pub job: String,
     pub target: String,
-    /// `hit` or `miss`, under the base config and under this one.
+    /// `hit`, `miss` or `deferred`, under the base config and under this one.
     pub from: String,
     pub to: String,
     pub base: Verdict,
@@ -227,13 +227,9 @@ impl Comparison {
         this: (&Report, &Replayed),
     ) -> Comparison {
         let moved = moved(base.1, this.1);
-        let up = moved.iter().filter(|m| m.to == "hit").count();
         Comparison {
             status: Status::Compared,
-            note: format!(
-                "against {label}: {} hit to miss, {up} miss to hit",
-                moved.len() - up
-            ),
+            note: format!("against {label}: {}", moves_line(&moved)),
             base_config: Some(label),
             base_commit: commit,
             base: Some(Side::of(base.0)),
@@ -257,8 +253,34 @@ fn side_of(o: Outcome) -> Option<&'static str> {
     match o {
         Outcome::Hit => Some("hit"),
         Outcome::Miss | Outcome::Unconfirmed => Some("miss"),
+        Outcome::Deferred => Some("deferred"),
         _ => None,
     }
+}
+
+/// "3 hit to miss, 1 miss to hit", then each move to or from deferred
+/// that happened.
+fn moves_line(moved: &[Moved]) -> String {
+    let n = |from: &str, to: &str| {
+        (moved.iter())
+            .filter(|m| m.from == from && m.to == to)
+            .count()
+    };
+    let mut parts = vec![
+        format!("{} hit to miss", n("hit", "miss")),
+        format!("{} miss to hit", n("miss", "hit")),
+    ];
+    for (from, to) in [
+        ("hit", "deferred"),
+        ("deferred", "hit"),
+        ("miss", "deferred"),
+        ("deferred", "miss"),
+    ] {
+        if n(from, to) > 0 {
+            parts.push(format!("{} {from} to {to}", n(from, to)));
+        }
+    }
+    parts.join(", ")
 }
 
 fn verdict(f: &Failure) -> Verdict {
@@ -268,6 +290,7 @@ fn verdict(f: &Failure) -> Verdict {
             "unconfirmed",
             "not in the plan; a later run of the same change passed the job".into(),
         ),
+        Outcome::Deferred => ("deferred", f.why.clone()),
         _ => ("miss", "not in the plan".into()),
     };
     Verdict {
@@ -342,12 +365,7 @@ pub fn text(c: &Comparison) -> String {
     for (name, b, t) in rows {
         let _ = writeln!(out, "    {name:<16}  {b:>8}  {t:>8}");
     }
-    let up = c.moved.iter().filter(|m| m.to == "hit").count();
-    let _ = writeln!(
-        out,
-        "    moved: {} hit to miss, {up} miss to hit",
-        c.moved.len() - up
-    );
+    let _ = writeln!(out, "    moved: {}", moves_line(&c.moved));
     for m in &c.moved {
         let _ = writeln!(
             out,
