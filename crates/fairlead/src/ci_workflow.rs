@@ -333,7 +333,7 @@ fn run_job(out: &mut String, j: RunJob) {
 fn settle_job(out: &mut String, jobs: &[&str]) {
     let _ = write!(
         out,
-        "\n  {SETTLE}:\n    name: {SETTLE}\n    needs: [plan, {}]\n    if: always()   # a skipped job passes a required check; this one always answers\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read   # the history the plan's base is compared in\n    steps:\n      - uses: {CHECKOUT}\n        with:\n          fetch-depth: 0\n          persist-credentials: false\n",
+        "\n  {SETTLE}:\n    # A draft's result takes a name of its own, so the one a branch rule requires comes only\n    # from a run that owed every step: marked ready, a draft's green check would stand in\n    # for the new run's until that run reached this job.\n    name: ${{{{ github.event.pull_request.draft && '{SETTLE} (draft)' || '{SETTLE}' }}}}\n    needs: [plan, {}]\n    if: always()   # a skipped job passes a required check; this one always answers\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read   # the history the plan's base is compared in\n    steps:\n      - uses: {CHECKOUT}\n        with:\n          fetch-depth: 0\n          persist-credentials: false\n",
         jobs.join(", ")
     );
     install(out);

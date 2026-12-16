@@ -185,7 +185,10 @@ jobs:
           fairlead ci ledger --summary
 
   settle:
-    name: settle
+    # A draft's result takes a name of its own, so the one a branch rule requires comes only
+    # from a run that owed every step: marked ready, a draft's green check would stand in
+    # for the new run's until that run reached this job.
+    name: ${{ github.event.pull_request.draft && 'settle (draft)' || 'settle' }}
     needs: [plan, checks, e2e, desktop-build]
     if: always()   # a skipped job passes a required check; this one always answers
     runs-on: ubuntu-latest

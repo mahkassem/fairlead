@@ -556,7 +556,18 @@ fn ci_settle_on_with_no_job_running_the_check_leaves_ci_open() {
     let settles = format!(
         "{plans}  settle:\n    steps:\n      - run: fairlead ci settle --results results\n"
     );
-    std::fs::write(dir.join(".github/workflows/ci.yml"), settles).unwrap();
+    std::fs::write(dir.join(".github/workflows/ci.yml"), &settles).unwrap();
+    let (_, out, _) = setup(&dir, &["--check"]);
+    assert!(
+        out.contains("\n  open   ci         the job that runs `fairlead ci settle` reports under one name on a draft and on a ready pull request"),
+        "{out}"
+    );
+    assert!(out.contains("fix: name the job `${{ github.event.pull_request.draft && 'settle (draft)' || 'settle' }}`"), "{out}");
+    let named = settles.replace(
+        "  settle:\n",
+        "  settle:\n    name: ${{ github.event.pull_request.draft && 'settle (draft)' || 'settle' }}\n",
+    );
+    std::fs::write(dir.join(".github/workflows/ci.yml"), named).unwrap();
     let (_, out, _) = setup(&dir, &["--check"]);
     assert!(
         out.contains("\n  ok     ci         a workflow runs `fairlead ci`, and `fairlead ci settle` collects what the gate owes\n"),

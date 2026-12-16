@@ -226,7 +226,7 @@ fairlead ci ledger                  # on your machine: judge each failure of HEA
 ### The merge check
 
 - Set `settle = true` under `[ci]`, then run `fairlead ci workflow --write`: each job writes its results and uploads them, and a last job named `settle` collects them. In a workflow you wrote, add that job by hand; the docs page "The merge check" has it.
-- A person marks the `settle` job as a required check under the branch's protection rules. Don't change branch rules yourself; say that it is left to do.
+- A person marks the `settle` job as a required check under the branch's protection rules, by the name `settle`: on a draft the job reports as `settle (draft)`, so a draft's green result never stands for a ready pull request's. Don't change branch rules yourself; say that it is left to do.
 - `not settled: e2e: no job ran it`: a job was skipped, cancelled or never started. Find why that job did not run; don't remove the step from the config to make the check pass.
 - `attested by job X, not proven by results`: the config's `[ci.attested]` names a job for that step, and the job succeeded in this run. It is weaker than a results file, and the check says so each time.
 - With the key on, what an unmet `[[needs]]` entry leaves out of `fairlead done` is owed to CI, and the gate passes without `proved_in`.

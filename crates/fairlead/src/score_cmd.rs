@@ -276,6 +276,15 @@ pub fn ci_settles(root: &Path) -> bool {
         .any(|text| text.contains("ci settle"))
 }
 
+/// Whether every workflow that settles names its job by the pull request's
+/// state, so a draft's result never stands for a ready pull request's.
+pub fn settle_named_by_stage(root: &Path) -> bool {
+    workflows(root)
+        .iter()
+        .filter(|text| text.contains("ci settle"))
+        .all(|text| text.contains("pull_request.draft"))
+}
+
 /// The guard profile has no plan to stage, so a workflow running the guard
 /// earns the whole item.
 fn guard_ci_item(root: &Path) -> Item {

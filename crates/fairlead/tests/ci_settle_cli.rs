@@ -583,3 +583,15 @@ fn what_waits_for_the_nightly_run_comes_with_how_the_last_one_ended() {
         "{text}"
     );
 }
+
+#[test]
+fn a_run_whose_planning_job_left_no_plan_is_not_settled_and_says_why() {
+    let dir = repo("no-plan");
+    let (code, said) = settle(&dir, &["results"]);
+    assert_eq!(code, 1, "{said}");
+    assert!(
+        said.contains("not settled: there is no plan at plan.json"),
+        "{said}"
+    );
+    assert!(said.contains("that job's log says why"), "{said}");
+}
