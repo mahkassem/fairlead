@@ -61,7 +61,13 @@ fn whole(
         why: DeferWhy::Whole,
         reached,
         by_rule: 0,
+        kept: 0,
     }
+}
+
+/// Whether the runner's command takes test files one by one.
+fn names_files(runner: &fairlead_core::config::Runner) -> bool {
+    (runner.command.iter()).any(|a| a == "{files}" || a.contains("{class}"))
 }
 
 /// Whether a test's chain from the change takes a `[[graph.edges]]` hop.
@@ -126,7 +132,10 @@ pub fn apply(
             .filter(|t| mine(t) && Some(&t.reason) != wide.as_ref())
             .cloned()
             .collect();
-        let most = reached.len() as f64 >= config.plan.whole_share * suite as f64;
+        let share = |n: usize| n as f64 >= config.plan.whole_share * suite as f64;
+        // Only a suite that sets `all_from` itself waits whole; one the phase
+        // defers runs what the change reaches, however much of it (#285).
+        let most = runner.all_from.is_some() && share(reached.len());
         if scope.all_reason.is_none() && !most {
             continue;
         }
@@ -139,6 +148,18 @@ pub fn apply(
                 .iter()
                 .filter(|t| through_rule(graph, &t.reason))
                 .count();
+            // A test file the change edits still runs, unless the edits alone
+            // are most of the suite or the runner can't name one file.
+            let edited: Vec<TestSelection> = (reached.iter())
+                .filter(|t| t.reason == Reason::Changed)
+                .cloned()
+                .collect();
+            if names_files(runner) && !share(edited.len()) {
+                deferred.kept = edited.len();
+                out.tests.extend(edited);
+            }
+            // Named, so a plan of everything doesn't start its whole command.
+            out.named.insert(id.to_string());
             out.deferred.push(deferred);
             continue;
         }

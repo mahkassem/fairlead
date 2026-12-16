@@ -248,7 +248,7 @@ pub fn settle(plan: &Plan, results: &[Results], jobs: &BTreeMap<String, Vec<Job>
                 _ => "merge".to_string(),
             },
             files: match d.kind {
-                InvocationKind::Runner => d.selected,
+                InvocationKind::Runner => d.selected.saturating_sub(d.kept),
                 InvocationKind::Check => 0,
             },
         })

@@ -173,6 +173,7 @@ pub fn apply(plan: &mut Plan, config: &Config, stage: CiStage) {
             why: Default::default(),
             reached: 0,
             by_rule: 0,
+            kept: 0,
         }),
     };
     plan.tests.retain(|t| match &t.runner {
