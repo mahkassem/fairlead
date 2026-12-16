@@ -67,11 +67,12 @@ Datasets fetched before this release have no times and no cancelled runs, so the
 
 ## Weekly summary
 
-`fairlead ci workflow --insights --write` writes `.github/workflows/fairlead-insights.yml`. That workflow runs on Mondays at 05:17 UTC, or by hand, and does three things:
+`fairlead ci workflow --insights --write` writes `.github/workflows/fairlead-insights.yml`. That workflow runs on Mondays at 05:17 UTC, or by hand, and does four things:
 
-1. Replays the last 30 days of the `fairlead.yml` workflow's runs.
-2. Runs `fairlead insights --since` seven days ago, with that replay report and `--suggest`.
-3. Puts the result in the run's summary.
+1. Fetches the last 30 days of the `fairlead.yml` workflow's runs and replays them. *Since 0.22.0:* it starts from the dataset the last run saved in the Actions cache, so it reads only the runs that dataset lacks, and the replay covers `replay.window_days` of what it holds.
+2. Saves the dataset for the next run, even when a step failed, so a fetch cut short by a time limit or the API budget still moves the next one forward.
+3. Runs `fairlead insights --since` seven days ago, with that replay report and `--suggest`, and puts the result in the run's summary.
+4. *Since 0.22.0:* uploads the dataset and the replay report as the `fairlead-replay` artifact, kept 30 days, so `fairlead replay run` can read them on another machine.
 
 It runs no tests. It's kept apart from `fairlead.yml` so the schedule never starts a full test run, and it needs only read scopes: `contents` and `actions`, plus `pull-requests` and `checks` for `replay fetch` (a run's pull request and its annotations). It sits on CI's side, so the event log's sections are empty there: the replay's recall, misses and recurring tests carry the summary. Run `fairlead insights` locally for the event log. As with `fairlead.yml`, `--write` replaces only a file this command wrote.
 
