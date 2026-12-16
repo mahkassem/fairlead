@@ -212,6 +212,57 @@ fn the_workflow_pins_actions_as_this_repositorys_own_workflows_do() {
 }
 
 #[test]
+fn the_insights_workflow_keeps_its_dataset_for_the_next_run_and_uploads_it() {
+    let dir = repo("insights-data");
+    let (code, text, err) = workflow(&dir, &["--insights"]);
+    assert_eq!(code, 0, "{err}");
+    let data = ".fairlead-replay/runs.jsonl";
+    let at = |needle: &str| {
+        text.find(needle)
+            .unwrap_or_else(|| panic!("{needle}: {text}"))
+    };
+    let (restore, fetch, save, upload) = (
+        at("- uses: actions/cache/restore@"),
+        at("fairlead replay fetch "),
+        at("- uses: actions/cache/save@"),
+        at("- uses: actions/upload-artifact@"),
+    );
+    assert!(restore < fetch && fetch < save && save < upload, "{text}");
+    assert!(
+        text.contains(&format!("--data {data} --clone . --since")),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!(
+            "if: ${{{{ !cancelled() && hashFiles('{data}') != '' }}}}"
+        )),
+        "{text}"
+    );
+    assert_eq!(text.matches(&format!("path: {data}")).count(), 2, "{text}");
+    assert!(
+        text.contains(&format!("path: |\n            {data}\n")),
+        "{text}"
+    );
+    let ours: String =
+        std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows"))
+            .unwrap()
+            .flatten()
+            .map(|e| std::fs::read_to_string(e.path()).unwrap_or_default())
+            .collect();
+    for pin in text
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("- uses: actions/"))
+    {
+        let pin = format!("actions/{}", pin.split_whitespace().next().unwrap());
+        assert!(
+            ours.contains(&pin),
+            "{pin} differs from this repository's own pin"
+        );
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn the_insights_workflow_runs_weekly_runs_no_tests_and_is_written_beside_the_test_workflow() {
     let dir = repo("insights");
     let (code, text, err) = workflow(&dir, &["--insights"]);
