@@ -13,7 +13,7 @@ readme = "README.md"
 fairlead-core = { version = "=0.21.3", path = "../fairlead-core" }
 globset = "0.4"
 ignore = "0.4"
-oxc_resolver = "11.23"
+oxc_resolver = "11.25"
 rayon = "1"
 regex = "1"
 serde = { version = "1", features = ["derive"] }

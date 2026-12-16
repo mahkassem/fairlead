@@ -109,7 +109,7 @@ impl Resolver {
     pub fn resolve(&self, tree: &Tree, file: &str, spec: &str) -> (Target, bool) {
         let abs = tree.abs(file);
         let (result, fell_back) = match self.with_tsconfig.resolve_file(&abs, spec) {
-            Ok(r) => (Ok(r), false),
+            Ok(r) => (Ok(r), self.tsconfig_incomplete(&abs)),
             Err(first) => match self.plain.resolve_file(&abs, spec) {
                 Ok(r) => (Ok(r), true),
                 Err(_) => (Err(first), false),
@@ -132,6 +132,16 @@ impl Resolver {
             Err(_) => self.unresolved(spec),
         };
         (target, fell_back)
+    }
+
+    /// Whether the tsconfig that applies to `abs` loaded without part of what
+    /// it extends or references: the resolver carries on with the rest, so a
+    /// result may differ from what the compiler resolves.
+    fn tsconfig_incomplete(&self, abs: &Path) -> bool {
+        matches!(
+            self.with_tsconfig.find_tsconfig(abs),
+            Ok(Some(tsconfig)) if !tsconfig.diagnostics().is_empty()
+        )
     }
 
     /// A resolved file git ignores, such as local build output: its source
