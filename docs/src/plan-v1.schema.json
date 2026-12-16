@@ -92,6 +92,12 @@
         "id": {
           "type": "string"
         },
+        "kept": {
+          "description": "For a whole suite: how many of `reached` the change edits, which run\nin this plan while the rest of the suite waits.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "kind": {
           "$ref": "#/$defs/InvocationKind"
         },

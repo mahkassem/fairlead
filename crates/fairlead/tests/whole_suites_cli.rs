@@ -1,7 +1,7 @@
 //! Whole suites left to a later stage, through the binary: a run-all change
 //! runs only the specs it reaches, a change reaching most of a suite waits
-//! whole and holds `done` until `--full`, the early phase lets it pass, and
-//! a scheduled run still runs every spec.
+//! whole but for the specs it edits and holds `done` until `--full`, the
+//! early phase lets it pass, and a scheduled run still runs every spec.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -198,7 +198,7 @@ fn with_no_budget_a_change_reaching_most_of_a_suite_holds_done_until_full() {
 }
 
 #[test]
-fn the_early_phase_defers_every_whole_suite_and_lets_done_pass() {
+fn the_early_phase_runs_what_a_change_reaches_and_lets_done_pass() {
     let config = format!("phase = \"early\"\n{RUNNERS}");
     let dir = repo(
         "early",
@@ -211,6 +211,8 @@ fn the_early_phase_defers_every_whole_suite_and_lets_done_pass() {
         .map(|d| d["id"].as_str().unwrap().to_string())
         .collect();
     assert_eq!(ids, vec!["unit", "e2e"], "{plan}");
+    assert_eq!(specs(&plan), vec!["e2e/b.spec.ts", "e2e/c.spec.ts"]);
+    assert!(whole(&plan).iter().all(|d| d.get("reached").is_none()));
     let (code, out) = fairlead(&dir, &["done"]);
     assert_eq!(code, 0, "{out}");
     assert!(!out.contains("not finished"), "{out}");
@@ -221,6 +223,108 @@ fn the_early_phase_defers_every_whole_suite_and_lets_done_pass() {
         brief.contains("phase    early: nothing is deployed"),
         "{brief}"
     );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+fn invoked(plan: &Value, id: &str) -> Vec<Value> {
+    (plan["invocations"].as_array().unwrap().iter())
+        .filter(|i| i["id"] == id)
+        .cloned()
+        .collect()
+}
+
+const EDITED_B: (&str, &str) = (
+    "e2e/b.spec.ts",
+    "import { b } from '../src/b';\n// edited\n",
+);
+
+#[test]
+fn a_spec_the_change_edits_runs_while_the_rest_of_its_suite_waits() {
+    let config = format!("{RUNNERS}all_from = \"full\"\n");
+    let change = [("src/b.ts", "export const b = 2;\n"), EDITED_B];
+    let dir = repo("edited", &config, &change);
+    let plan = plan_json(&dir, &[]);
+    assert_eq!(specs(&plan), vec!["e2e/b.spec.ts"], "{plan}");
+    let deferred = whole(&plan);
+    assert_eq!(
+        (deferred[0]["reached"].clone(), deferred[0]["kept"].clone()),
+        (2.into(), 1.into())
+    );
+    let e2e = invoked(&plan, "e2e");
+    assert_eq!(e2e.len(), 1, "{plan}");
+    let argv = e2e[0]["argv"].as_array().unwrap();
+    assert!(
+        argv.iter().any(|a| a == "e2e/b.spec.ts") && !argv.iter().any(|a| a == "e2e/c.spec.ts")
+    );
+    let (_, text) = fairlead(&dir, &["plan", "--base", "main"]);
+    assert!(
+        text.contains("so the rest of the suite (the 1 it edits run here) waits"),
+        "{text}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn edits_that_are_most_of_a_suite_wait_with_it() {
+    let config = format!("{RUNNERS}all_from = \"full\"\n");
+    let edited_c = (
+        "e2e/c.spec.ts",
+        "import { b } from '../src/b';\n// edited\n",
+    );
+    let dir = repo("codemod", &config, &[EDITED_B, edited_c]);
+    let plan = plan_json(&dir, &[]);
+    assert!(specs(&plan).is_empty(), "{plan}");
+    assert!(whole(&plan)[0].get("kept").is_none());
+    assert!(invoked(&plan, "e2e").is_empty(), "{plan}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_runner_that_cant_name_files_leaves_an_edited_spec_with_its_suite_and_starts_nothing() {
+    let config = RUNNERS.replace(
+        "match = [\"e2e/**\"]\ncommand = [\"sh\", \"-c\", \"exit 0\", \"sh\", \"{files}\"]",
+        "match = [\"e2e/**\"]\ncommand = [\"sh\", \"-c\", \"exit 0\"]",
+    ) + "all_from = \"full\"\n";
+    let change = [BUMP, ("src/b.ts", "export const b = 2;\n"), EDITED_B];
+    let dir = repo("bare", &config, &change);
+    let plan = plan_json(&dir, &[]);
+    assert_eq!(plan["all"], true);
+    assert!(specs(&plan).is_empty(), "{plan}");
+    assert!(invoked(&plan, "e2e").is_empty(), "{plan}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_run_all_change_reaching_most_of_a_waiting_suite_starts_none_of_it() {
+    let config = format!("{RUNNERS}all_from = \"full\"\n");
+    let dir = repo(
+        "all-most",
+        &config,
+        &[BUMP, ("src/b.ts", "export const b = 2;\n")],
+    );
+    let plan = plan_json(&dir, &[]);
+    assert_eq!(plan["all"], true);
+    assert!(specs(&plan).is_empty(), "{plan}");
+    assert_eq!(whole(&plan)[0]["reached"], 2);
+    assert!(invoked(&plan, "e2e").is_empty(), "{plan}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_phase_alone_never_leaves_a_suite_whole() {
+    let config = format!("phase = \"early\"\n{RUNNERS}");
+    let dir = repo(
+        "phase-most",
+        &config,
+        &[("src/b.ts", "export const b = 2;\n")],
+    );
+    let plan = plan_json(&dir, &[]);
+    assert_eq!(
+        specs(&plan),
+        vec!["e2e/b.spec.ts", "e2e/c.spec.ts"],
+        "{plan}"
+    );
+    assert!(whole(&plan).is_empty(), "{plan}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -328,7 +432,9 @@ fn stop(dir: &Path, session: &str) -> (i32, String) {
 
 #[test]
 fn a_waiting_suite_in_testing_says_what_holds_it_why_and_the_ways_forward() {
-    let config = format!("phase = \"testing\"\n{RUNNERS}\n[done]\nbudget_seconds = 0\n");
+    let config = format!(
+        "phase = \"testing\"\n{RUNNERS}all_from = \"full\"\n\n[done]\nbudget_seconds = 0\n"
+    );
     let dir = repo("testing", &config, &[("src/b.ts", "export const b = 2;\n")]);
     std::fs::create_dir_all(dir.join(".github/workflows")).unwrap();
     std::fs::write(

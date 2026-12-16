@@ -155,14 +155,17 @@ At an earlier stage, and in a local `fairlead plan` or `fairlead done`, which co
 
 - **A change that reaches some of the suite** runs those specs by name, even when a `plan.run_all` path makes the rest of the plan run everything. A lockfile bump plus an edit to `src/cart.ts` runs every unit test and the specs that import the cart, not the whole end-to-end suite.
 - **A change that reaches none of it**, such as a lockfile bump alone, runs none of it.
-- **A change that reaches `plan.whole_share` (0.5) or more of the suite** waits whole too, since naming most of a suite costs what running it does. The plan says how much it reaches. *Since 0.19.0:* `fairlead done` runs what fits [its budget](done.md#the-budget) and owes the rest to CI; with no budget it asks for a run here with `--full` before merging (below).
+- **A change that reaches `plan.whole_share` (0.5) or more of the suite** waits whole too, since naming most of a suite costs what running it does. The plan says how much it reaches. *Since 0.19.0:* `fairlead done` runs what fits [its budget](done.md#the-budget) and owes the rest to CI; with no budget it asks for a run here with `--full` before merging (below). *Since 0.22.0:* only a step that sets `all_from` itself waits whole this way (one that waits only because of [the phase](#the-projects-phase) runs what the change reaches, however much), and the test files the change edits still run, by name, unless they alone are `plan.whole_share` or more of the suite or the runner's command takes no `{files}`.
 
 What waits is listed in the plan's `deferred` with `"why": "whole"`, the stage, how many test files it leaves out, and `reached` when the change reaches most of it. *Since 0.15.2:* `by_rule` counts the reached files whose chain from the change takes a `[[graph.edges]]` hop, and the line names it, since no import explains such a share. `fairlead test --explain` on one of those specs says it's reached but waits with its suite, prints the chain with the `[[graph.edges]] rule` hop, and the same line; before, it said the spec wasn't selected because no changed file was among its dependencies. `fairlead plan`, `ci plan`, the CI report and the brief each print one line for it:
 
 ```text
 e2e: the whole suite runs at the full stage; this plan leaves out 41 test file(s), and `fairlead done --full` runs them here
 e2e: this change reaches 31 of 44 test files (70%), 12 through a `[[graph.edges]]` rule, `plan.whole_share` or more, so the whole suite waits for the full stage; `fairlead done` owes it to CI under its budget, and `fairlead done --full` runs it here
+e2e: this change reaches 31 of 44 test files (70%), `plan.whole_share` or more, so the rest of the suite (the 2 it edits run here) waits for the full stage; `fairlead done` owes it to CI under its budget, and `fairlead done --full` runs it here
 ```
+
+*Since 0.22.0:* the entry's `kept` counts the edited files that run, and `fairlead ci settle` counts only the rest as waiting.
 
 `fairlead plan --full` and `fairlead done --full` plan every whole suite as before. At the full stage (a scheduled or manual run, or a pull request carrying `stages.full_label`) everything runs, and `fairlead ci workflow --write` adds a schedule to the workflow once any step waits for it: `stages.nightly`, weekdays at 19:17 UTC unless you set another cron line. `fairlead doctor` says when nothing scheduled runs `fairlead ci plan`.
 
@@ -174,8 +177,8 @@ The trade-off: a change the import graph can't follow, such as a dependency bump
 
 | `phase` | Steps with no `all_from` | `fairlead done` when a change reaches most of a waiting suite |
 | --- | --- | --- |
-| `early`: nothing is deployed | every whole suite waits for the full stage | passes; the scheduled run proves it |
-| `testing`: testers use it, nothing is live | every whole suite waits for the full stage | passes the steps it ran, records `deferred`, and `done --check` stays false until a `done --full` passes on the same tree, since testers use the deployed build |
+| `early`: nothing is deployed | every whole suite waits for the full stage; a pull request runs what the change reaches | passes; the scheduled run proves it |
+| `testing`: testers use it, nothing is live | every whole suite waits for the full stage; a pull request runs what the change reaches | passes the steps it ran, records `deferred`, and `done --check` stays false until a `done --full` passes on the same tree, since testers use the deployed build |
 | `live`, or not set | run as each step says | as for `testing` |
 
 *Since 0.19.0:* the table's last column is the gate with no budget (`done.budget_seconds = 0`). Under [the budget](done.md#the-budget), which is the default, no suite holds the gate in any phase, and the phase only says when a debt is due: by the nightly run in `early`, before merge otherwise. With no budget, in `testing`, a deferred suite holds the gate until `fairlead done --full` passes on the tree; when nobody outside the team uses a deployed build, `early` is the phase to set. *Since 0.15.2:* `done`, `done --check`, `next` and the Stop hook say so whenever a suite holds the gate: which suite waits, the phase that holds it, what the change reaches of it (and how many through a `[[graph.edges]]` rule), and the ways forward, naming the scheduled workflow that runs the full stage when one exists:
@@ -184,7 +187,7 @@ The trade-off: a change the import graph can't follow, such as a dependency bump
 done: passed, 5 steps; not finished: e2e waits: `phase = "testing"` holds a change that reaches most of a waiting suite (120 of 120 test files, 120 through a `[[graph.edges]]` rule) until `fairlead done --full` passes on this tree, because testers use the deployed build. Run `fairlead done --full` here, or, if nobody outside the team uses a deployed build, set `phase = "early"` and let the scheduled run (nightly.yml) prove it.
 ```
 
-A step's own `all_from` wins over the phase: `all_from = "ready"` keeps a fast unit suite whole on every pull request in an early project. The brief prints the phase and what it asks of the change, and `fairlead doctor` reads the workflows for a deploy to people (a `production` environment, `helm upgrade`, `kubectl apply` and the like) and says when it disagrees with `phase`. It never changes the config.
+A step's own `all_from` wins over the phase: `all_from = "ready"` keeps a fast unit suite whole on every pull request in an early project. *Since 0.22.0:* the phase alone never makes a suite wait whole, so a change that reaches most of a fast unit suite runs those tests rather than none, and only a step with its own `all_from` reaches the table's last column. Set `all_from = "full"` on a slow suite to keep it waiting whole. The brief prints the phase and what it asks of the change, and `fairlead doctor` reads the workflows for a deploy to people (a `production` environment, `helm upgrade`, `kubectl apply` and the like) and says when it disagrees with `phase`. It never changes the config.
 
 ## Unreached files
 

@@ -165,6 +165,10 @@ pub struct Deferred {
     /// rule, so a share no import explains names its cause.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub by_rule: usize,
+    /// For a whole suite: how many of `reached` the change edits, which run
+    /// in this plan while the rest of the suite waits.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub kept: usize,
 }
 
 fn is_zero(n: &usize) -> bool {
@@ -203,7 +207,7 @@ impl Deferred {
                 self.id, self.from
             ),
             DeferWhy::Whole => format!(
-                "{}: this change reaches {} of {} test files ({}%){}, `plan.whole_share` or more, so the whole suite waits for the {} stage; `fairlead done` owes it to CI under its budget, and `fairlead done --full` runs it here",
+                "{}: this change reaches {} of {} test files ({}%){}, `plan.whole_share` or more, so {} waits for the {} stage; `fairlead done` owes it to CI under its budget, and `fairlead done --full` runs it here",
                 self.id,
                 self.reached,
                 self.selected,
@@ -211,6 +215,10 @@ impl Deferred {
                 match self.by_rule {
                     0 => String::new(),
                     n => format!(", {n} through a `[[graph.edges]]` rule"),
+                },
+                match self.kept {
+                    0 => "the whole suite".to_string(),
+                    n => format!("the rest of the suite (the {n} it edits run here)"),
                 },
                 self.from
             ),
