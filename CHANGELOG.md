@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.22.0 (2026-12-16)
+
+The test files a change edits run even when their suite waits, replay says what the config deferred, and the merge check is named by stage. One change in behaviour for a project that sets `phase`; see Changed. No new flag or config key.
+
+### Changed
+
+- A suite whose whole run waits for a later stage, and that a change reaches `plan.whole_share` or more of, left every one of its tests out of the plan, the test files the change edits included. Those now run by name, unless they alone are `plan.whole_share` or more of the suite or the runner's command takes no `{files}`. The plan's `deferred` entry counts them as `kept`, its line reads "so the rest of the suite (the 2 it edits run here) waits", and `fairlead ci settle` counts only the rest as waiting ([#322](https://github.com/mahkassem/fairlead/pull/322), [#285](https://github.com/mahkassem/fairlead/issues/285)).
+- **Only a runner that sets `all_from` itself waits whole because a change reaches most of it.** With `phase = "early"` or `"testing"`, a runner with no `all_from` used to wait whole too, so a change reaching 57% of a 40-second unit suite ran none of it before merge. It now runs what the change reaches, however much, and in `testing` it no longer holds `fairlead done`. A slow suite that relied on the phase alone needs `all_from = "full"` on its runner to keep waiting whole ([#322](https://github.com/mahkassem/fairlead/pull/322), [#285](https://github.com/mahkassem/fairlead/issues/285), [#280](https://github.com/mahkassem/fairlead/issues/280)).
+- `fairlead ci workflow --write` names the merge check's job by stage: `settle (draft)` on a draft pull request, `settle` otherwise. Marked ready, a pull request's new `settle` job starts only when the jobs it needs end, and until then the draft's green `settle`, which rightly passed without the tests a draft leaves for later, was the newest result of that name; a rule requiring `settle` could have let the pull request merge with its tests unproved. `fairlead setup --check` keeps its `ci` item open while a workflow that runs `ci settle` names the job otherwise, with the name to use ([#320](https://github.com/mahkassem/fairlead/pull/320)).
+- The insights workflow that `fairlead ci workflow --insights` writes keeps its replay dataset in the Actions cache: each week restores it, reads only the runs it lacks, and saves it even when a step failed. It also uploads the dataset and the report as the `fairlead-replay` artifact, kept 30 days. `fairlead migrate` rewrites a generated insights workflow ([#323](https://github.com/mahkassem/fairlead/pull/323)).
+- `fairlead replay fetch` records runs newest first, across events. A fetch capped by `--limit`, a job's time limit or the API budget holds the most recent runs, and the next one goes further back; a weekly fetch of 300 runs used to record the oldest 300 every week ([#319](https://github.com/mahkassem/fairlead/pull/319)).
+
+### Fixed
+
+- `fairlead replay run` counted a failure in a suite the plan left for a later stage as a miss, and suggested an owner rule for paths that already select everything. It is now `deferred`: left out of recall, given no `fix:` line, counted on the totals line, and named with the stage it waits for. `--json` gains `deferred` and `deferred_by`, and a config comparison lists moves into and out of it ([#318](https://github.com/mahkassem/fairlead/pull/318)).
+- `fairlead ci settle` with no plan file, because the job that plans and uploads it ended first, exited 2 with a read error. It now exits 1 with `not settled: there is no plan at ...`, saying that job's log has the reason ([#320](https://github.com/mahkassem/fairlead/pull/320)).
+- In a plan of everything, a runner whose command takes no `{files}` and whose whole suite waited still started its whole command. A runner that waits whole is always named now, so it starts nothing ([#322](https://github.com/mahkassem/fairlead/pull/322)).
+
+### Dependencies
+
+- `oxc_resolver` moves to 11.25.0, held at 11.24.3 in 0.21.3. It loads a tsconfig whose `extends` or `references` target is missing with what it could read, where 11.24 failed the resolution. Fairlead now reads the tsconfig's diagnostics, so such a file is still one whose tsconfig couldn't be applied and still depends on every file in its module ([#321](https://github.com/mahkassem/fairlead/pull/321)).
+
 ## 0.21.3 (2026-12-15)
 
 An install fix for Windows and patched dependencies. No new flag or config key.
