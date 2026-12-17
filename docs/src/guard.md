@@ -410,11 +410,14 @@ one `git ls-tree` when HEAD has moved since.
 The hook lets a call go ahead, and says so in the event log, when it can't
 decide: the edit's old text isn't in the file or occurs more than once, the
 tool input has a shape it doesn't know, the file is outside the project, not
-UTF-8 or over 256 KB, the config has a problem, or it runs out of its own
-time, `guard.budget_ms` (40 by default). That budget is the guard's own, far
+UTF-8 or over 256 KB, the version floor or `[guard]` has a problem, or it runs
+out of its own time, `guard.budget_ms` (40 by default). That budget is the guard's own, far
 shorter than the agent's hook timeout, and it counts from the hook's start,
-loading the config included, since that is time the agent waits. A call
-over it is let through unchecked and logged as `timed_out`. The check and
+loading the config included, since that is time the agent waits. So the hook
+validates only the floor and `[guard]`, the parts it reads: a broken graph
+edge or quarantine pattern is for `fairlead config check` to report, and no
+longer switches the write guard off. A call over the budget is let through
+unchecked and logged as `timed_out`. The check and
 commit stages still catch whatever it lets through.
 
 Install keeps a manifest in `.git/fairlead/backups/` with the settings file's

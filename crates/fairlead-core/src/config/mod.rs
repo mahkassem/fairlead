@@ -21,8 +21,8 @@ pub use guard::*;
 pub use guard_validate::GUARD_RULES;
 pub use knowledge::{Learn, Memory, SkillRoute, Skills};
 pub use load::{
-    find_config, load, load_file, read_layer, ConfigError, LoadOptions, Loaded, ENV_NAME,
-    LOCAL_NAMES, PROJECT_NAMES,
+    find_config, load, load_file, load_guard, read_layer, ConfigError, LoadOptions, Loaded,
+    ENV_NAME, LOCAL_NAMES, PROJECT_NAMES,
 };
 pub use needs::{env_names, Need};
 pub use planning::{Globs, LockfileMode, Plan, RunAll, RunAllKinds};

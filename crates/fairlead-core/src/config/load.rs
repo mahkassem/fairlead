@@ -127,7 +127,26 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// Which part of a loaded config is validated.
+#[derive(Clone, Copy)]
+enum Scope {
+    All,
+    Guard,
+}
+
 pub fn load(start: &Path, opts: &LoadOptions) -> Result<Loaded, ConfigError> {
+    load_scoped(start, opts, Scope::All)
+}
+
+/// The config with only the version floor and `[guard]` validated. The write
+/// hook reads nothing else and runs inside `guard.budget_ms` on every edit, so
+/// compiling every graph edge and quarantine pattern there spent most of the
+/// budget, and a problem in either turned the guard off (#268).
+pub fn load_guard(start: &Path, opts: &LoadOptions) -> Result<Loaded, ConfigError> {
+    load_scoped(start, opts, Scope::Guard)
+}
+
+fn load_scoped(start: &Path, opts: &LoadOptions, scope: Scope) -> Result<Loaded, ConfigError> {
     let project = find_config(start)?;
     let repo = super::workspace::git_root(start);
     if let (Some(file), None) = (&project, &repo) {
@@ -152,7 +171,7 @@ pub fn load(start: &Path, opts: &LoadOptions) -> Result<Loaded, ConfigError> {
         .and_then(Path::parent)
         .map(Path::to_path_buf)
         .unwrap_or_else(|| start.to_path_buf());
-    load_from(project, root, opts, workspace)
+    load_from(project, root, opts, workspace, scope)
 }
 
 /// One named config file over the defaults, with `sets` over it and no
@@ -165,7 +184,7 @@ pub fn load_file(path: &Path, sets: &[String]) -> Result<Loaded, ConfigError> {
         env: Vec::new(),
         ci: true,
     };
-    load_from(Some(path.to_path_buf()), root, &opts, None)
+    load_from(Some(path.to_path_buf()), root, &opts, None, Scope::All)
 }
 
 fn load_from(
@@ -173,6 +192,7 @@ fn load_from(
     root: PathBuf,
     opts: &LoadOptions,
     workspace: Option<PathBuf>,
+    scope: Scope,
 ) -> Result<Loaded, ConfigError> {
     let mut layers: Vec<(String, Value)> = Vec::new();
     let mut files = Vec::new();
@@ -268,7 +288,10 @@ fn load_from(
     }
     let config = typed("merged config", merged.clone())?;
     collected_needs(&config, &mut warnings);
-    let problems = validate(&config);
+    let problems = match scope {
+        Scope::All => validate(&config),
+        Scope::Guard => super::validate::validate_guard(&config),
+    };
     Ok(Loaded {
         config,
         origins,

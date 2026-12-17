@@ -105,7 +105,7 @@ fairlead.toml: tests.unreachd: unknown field `unreachd`, expected one of ...
 | `guard.exclude` | `[]` | Tracked files no guard rule reads |
 | `guard.findings` | `"added"` | Which findings count at a commit: `added`, only those the change adds; `all`, every finding in a file it touches |
 | `guard.on_finding` | `"deny"` | `deny` stops the commit on those findings; `warn` shows them and lets it through |
-| `guard.budget_ms` | `40` | The write hook's own time, loading the config included; past it the edit goes ahead and the event log says `timed_out`. *Since 0.18.0:* each write event also records `load_ms` and `budget_ms`, and `doctor` names the budget beside the count |
+| `guard.budget_ms` | `40` | The write hook's own time, loading the config included; past it the edit goes ahead and the event log says `timed_out`. *Since 0.18.0:* each write event also records `load_ms` and `budget_ms`, and `doctor` names the budget beside the count. *Since 0.23.0:* the hook validates only the floor and `[guard]`, so loading takes a fraction of the budget |
 | `guard.events` | `"local"` | `local` records decisions in `.git/fairlead/events.jsonl`; `off` records nothing |
 | `guard.cite` | `{}` | A note appended to a rule's messages, by rule id |
 | `guard.size` | off | `files`, `exclude`, `file_lines`, `function_lines`, `test_hooks`, and `ratchet` (default `true`). See [Guard rules](guard.md) |
