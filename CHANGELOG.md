@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.23.0 (2026-12-17)
+
+The write guard checks the edits it should: it validates only `[guard]`, so loading the config takes a quarter of the time it did, and a problem elsewhere in the config no longer turns it off. `fairlead learn` takes several checks and a body from a file, and `doctor` flags a setup copied from somewhere else. No change to plans or to the done gate.
+
+### Changed
+
+- `fairlead learn --check` repeats, for a lesson more than one test enforces, and `--body-file <PATH>` reads the body from a file, the safe way to pass one with quotes or backticks from an agent's shell. A lesson's `check` is a list: one is still written, and printed by `lessons list --json`, as a string, so lesson files and JSON from before read the same ([#326](https://github.com/mahkassem/fairlead/pull/326), [#255](https://github.com/mahkassem/fairlead/issues/255)).
+- `fairlead doctor` flags config that no longer fits the repository, as when it was copied from a sibling: a warning when the `fairlead` floor is older than a key the config uses, naming the key and the release that added it (`fairlead migrate --write` raises it), and a note for each shared environment layer, such as `fairlead.e2e.toml`, that nothing under `.github/` selects with `FAIRLEAD_ENV` or `--env` ([#327](https://github.com/mahkassem/fairlead/pull/327), part of [#276](https://github.com/mahkassem/fairlead/issues/276)).
+
+### Fixed
+
+- The write hook (`fairlead guard hook`) loaded and validated the whole config on every edit, inside `guard.budget_ms` (40 ms). Validation compiles every graph edge, barrier and quarantine pattern, and on a config with 35 graph edges that was two thirds of the hook's time: loading took 14.5 ms at the median and 25.5 ms at p95, and a cold call ran past the budget and let the edit through unchecked. Any problem anywhere in the config also made the hook let every edit through. It now validates only the version floor and `[guard]`, the parts it reads; loading takes 3.7 ms at the median and 5.4 ms at p95 on the same config, and `config check`, `doctor`, the commit stage and CI still validate everything ([#325](https://github.com/mahkassem/fairlead/pull/325), [#268](https://github.com/mahkassem/fairlead/issues/268)).
+
 ## 0.22.0 (2026-12-16)
 
 The test files a change edits run even when their suite waits, replay says what the config deferred, and the merge check is named by stage. One change in behaviour for a project that sets `phase`; see Changed. No new flag or config key.
