@@ -277,7 +277,7 @@ fn build(
             review_by: None,
             added,
             evidence,
-            check: None,
+            check: Vec::new(),
             source: Source::Imported,
             confirmed_by: None,
         };

@@ -38,7 +38,7 @@ A decision that costs money happens at the final stage, and nowhere else.
   - `person`: a person confirmed it, and `confirmed_by` names them;
   - `mistake`: an obvious mistake taught it, and the evidence is the failure, such as a CI run, a receipt or a failing check;
   - `imported`: brought in from a document the team already kept.
-- **check** (optional): the rule or test that enforces it. An enforced lesson is cheap to trust, so it's listed first.
+- **check** (optional): the rule or test that enforces it, or a list of them, `check: ["guard:migrations", "test/settle.test.ts"]`. An enforced lesson is cheap to trust, so it's listed first. *Since 0.23.0:* a list.
 - **The body:** at most `memory.max_lines` lines (12). Anything longer is a doc, and the lesson links to it.
 - **Review:** `review_by` is `added` plus `memory.review_days` (90). Past it, the lesson is still offered, marked due, and `fairlead lessons review` lists it. Nothing fails because a lesson is due.
 
@@ -57,7 +57,7 @@ Within each group, enforced lessons come first, then the newest. The brief lists
 
 ## Writing one: `fairlead learn`
 
-`fairlead learn` writes one lesson from flags, reading the body from `--body` or stdin. It refuses a lesson with no scope, no evidence, no source, `--source person` without `--confirmed-by`, a body over the cap, an id that's already taken, or text the secrets check flags.
+`fairlead learn` writes one lesson from flags, reading the body from `--body`, `--body-file <PATH>` or stdin. `--body-file` is the safe way to pass a body with quotes or backticks from an agent's shell. Repeat `--check` for each rule or test that enforces the lesson; one is written as a string, more as a list. *Since 0.23.0:* `--body-file` and a repeated `--check`. It refuses a lesson with no scope, no evidence, no source, `--source person` without `--confirmed-by`, a body over the cap, an id that's already taken, or text the secrets check flags.
 
 An agent can call it. The file lands in the working tree only, never committed, so a person reviews it in the pull request it rides in. With `memory.learn = "ask"`, `learn` prints the file instead of writing it, for a team that wants a person to save each one.
 

@@ -178,6 +178,80 @@ fn learn_needs_a_scope_evidence_and_a_source_and_refuses_a_secret() {
 }
 
 #[test]
+fn learn_takes_repeated_checks_and_a_body_file() {
+    let dir = repo("checks", CONFIG);
+    let body = "Run `bun test --parallel` and quote \"{files}\" as it's written.\n";
+    std::fs::write(dir.join("body.md"), body).unwrap();
+    let base = [
+        "learn",
+        "--evidence",
+        "https://example.com/pr/7",
+        "--path",
+        "src/**",
+        "--source",
+        "mistake",
+    ];
+    let run = |extra: &[&str]| fairlead(&dir, &[&base[..], extra].concat());
+    let (code, out) = run(&[
+        "--title",
+        "Two checks",
+        "--check",
+        "guard:migrations",
+        "--check",
+        "test/b.test.ts",
+        "--body-file",
+        "body.md",
+    ]);
+    assert_eq!(code, 0, "{out}");
+    let text = std::fs::read_to_string(dir.join(".fairlead/lessons/two-checks.md")).unwrap();
+    assert!(
+        text.contains("check: [\"guard:migrations\", \"test/b.test.ts\"]\n"),
+        "{text}"
+    );
+    assert!(
+        text.ends_with(&format!("---\n{body}")),
+        "the body is kept byte for byte: {text}"
+    );
+
+    let (code, out) = run(&[
+        "--title",
+        "One check",
+        "--check",
+        "guard:size",
+        "--body",
+        "Short.",
+    ]);
+    assert_eq!(code, 0, "{out}");
+    let text = std::fs::read_to_string(dir.join(".fairlead/lessons/one-check.md")).unwrap();
+    assert!(
+        text.contains("check: \"guard:size\"\n"),
+        "one stays a string: {text}"
+    );
+
+    let (code, out) = fairlead(&dir, &["lessons", "list", "--json"]);
+    assert_eq!(code, 0, "{out}");
+    let rows: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let checks: Vec<&serde_json::Value> = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| &r["lesson"]["check"])
+        .collect();
+    assert!(checks.contains(&&serde_json::json!("guard:size")), "{out}");
+    assert!(
+        checks.contains(&&serde_json::json!(["guard:migrations", "test/b.test.ts"])),
+        "{out}"
+    );
+    assert_eq!(fairlead(&dir, &["lessons", "check"]).0, 0);
+
+    let (code, out) = run(&["--title", "Both", "--body", "x", "--body-file", "body.md"]);
+    assert_eq!(code, 2, "--body and --body-file can't both be given: {out}");
+    let (code, out) = run(&["--title", "Missing", "--body-file", "nope.md"]);
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("--body-file nope.md"), "{out}");
+}
+
+#[test]
 fn ask_prints_the_lesson_instead_of_writing_it() {
     let dir = repo("ask", &format!("{CONFIG}\n[memory]\nlearn = \"ask\"\n"));
     let (code, out) = learn(

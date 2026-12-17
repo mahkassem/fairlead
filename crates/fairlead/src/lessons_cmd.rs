@@ -38,12 +38,15 @@ pub struct LearnArgs {
     /// Who confirmed it, for `--source person`.
     #[arg(long)]
     confirmed_by: Option<String>,
-    /// The rule or test that enforces it.
-    #[arg(long)]
-    check: Option<String>,
-    /// The body; read from stdin when left out.
-    #[arg(long)]
+    /// A rule or test that enforces it; repeat for more.
+    #[arg(long = "check", value_name = "RULE")]
+    checks: Vec<String>,
+    /// The body; read from stdin when neither this nor --body-file is given.
+    #[arg(long, conflicts_with = "body_file")]
     body: Option<String>,
+    /// A file holding the body, for one with quotes or backticks a shell would mangle.
+    #[arg(long, value_name = "PATH")]
+    body_file: Option<std::path::PathBuf>,
 }
 
 #[derive(clap::Subcommand)]
@@ -84,16 +87,18 @@ pub fn learn(args: LearnArgs, cwd: &Path) -> ExitCode {
 
 fn learn_inner(args: LearnArgs, cwd: &Path) -> Result<(), String> {
     let (root, memory) = memory_at(cwd)?;
-    let body = match args.body {
-        Some(b) => b,
-        None if !std::io::stdin().is_terminal() => {
+    let body = match (args.body, &args.body_file) {
+        (Some(b), _) => b,
+        (None, Some(file)) => std::fs::read_to_string(file)
+            .map_err(|e| format!("--body-file {}: {e}", file.display()))?,
+        (None, None) if !std::io::stdin().is_terminal() => {
             let mut b = String::new();
             std::io::stdin()
                 .read_to_string(&mut b)
                 .map_err(|e| e.to_string())?;
             b
         }
-        None => return Err("give the body with --body or on stdin".into()),
+        (None, None) => return Err("give the body with --body, --body-file or on stdin".into()),
     };
     let added = lesson::today();
     let front = Front {
@@ -106,7 +111,7 @@ fn learn_inner(args: LearnArgs, cwd: &Path) -> Result<(), String> {
         review_by: lesson::add_days(&added, i64::from(memory.review_days)),
         added,
         evidence: args.evidence,
-        check: args.check,
+        check: args.checks,
         source: if args.source == "person" {
             Source::Person
         } else {

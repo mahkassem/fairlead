@@ -43,12 +43,39 @@ pub struct Front {
     pub review_by: Option<String>,
     #[serde(default)]
     pub evidence: Vec<String>,
-    /// The rule or test that enforces it, which makes it cheap to trust.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub check: Option<String>,
+    /// The rules or tests that enforce it, which makes it cheap to trust.
+    /// One is written as a string, so files and JSON from before read the same.
+    #[serde(default, skip_serializing_if = "Vec::is_empty", with = "one_or_many")]
+    pub check: Vec<String>,
     pub source: Source,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub confirmed_by: Option<String>,
+}
+
+/// A string for one item and a list for more, read from either.
+mod one_or_many {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Form {
+        One(String),
+        Many(Vec<String>),
+    }
+
+    pub fn serialize<S: Serializer>(items: &[String], s: S) -> Result<S::Ok, S::Error> {
+        match items {
+            [one] => one.serialize(s),
+            many => many.serialize(s),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+        Ok(match Form::deserialize(d)? {
+            Form::One(one) => vec![one],
+            Form::Many(many) => many,
+        })
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -279,8 +306,10 @@ pub fn render(front: &Front, body: &str) -> String {
         out.push_str(&format!("review_by: {r}\n"));
     }
     out.push_str(&format!("evidence: {}\n", list(&front.evidence)));
-    if let Some(c) = &front.check {
-        out.push_str(&format!("check: {}\n", q(c)));
+    match front.check.as_slice() {
+        [] => {}
+        [one] => out.push_str(&format!("check: {}\n", q(one))),
+        many => out.push_str(&format!("check: {}\n", list(many))),
     }
     let source = match front.source {
         Source::Person => "person",
