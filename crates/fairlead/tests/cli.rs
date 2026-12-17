@@ -392,3 +392,44 @@ fn doctor_names_the_binary_and_warns_when_the_installed_package_differs() {
     );
     assert!(text.contains("warning: node_modules has 0.1.0"), "{text}");
 }
+
+#[test]
+fn doctor_flags_a_floor_older_than_the_config_and_a_layer_no_workflow_selects() {
+    let dir = scratch("doctor-stale");
+    std::fs::create_dir_all(dir.join(".git")).unwrap();
+    std::fs::create_dir_all(dir.join(".github/workflows")).unwrap();
+    std::fs::write(
+        dir.join("fairlead.toml"),
+        "fairlead = \"0.10\"\nphase = \"early\"\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("fairlead.e2e.toml"), "phase = \"testing\"\n").unwrap();
+    std::fs::write(dir.join("fairlead.local.toml"), "phase = \"early\"\n").unwrap();
+    std::fs::write(dir.join(".github/workflows/ci.yml"), "on: push\njobs: {}\n").unwrap();
+    let doctor = || String::from_utf8_lossy(&fairlead_in(&dir, &["doctor"]).stdout).into_owned();
+
+    let text = doctor();
+    assert!(
+        text.contains("warning: the config's floor `fairlead = \"0.10\"` is older than `phase`, which 0.15 added"),
+        "{text}"
+    );
+    assert!(
+        text.contains("note: fairlead.e2e.toml applies only where FAIRLEAD_ENV selects it, and no workflow under .github/ does"),
+        "{text}"
+    );
+    assert!(!text.contains("fairlead.local.toml applies"), "{text}");
+
+    std::fs::write(
+        dir.join(".github/workflows/ci.yml"),
+        "on: push\njobs:\n  e2e:\n    env:\n      FAIRLEAD_ENV: e2e\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("fairlead.toml"),
+        "fairlead = \"0.15\"\nphase = \"early\"\n",
+    )
+    .unwrap();
+    let text = doctor();
+    assert!(!text.contains("config's floor"), "{text}");
+    assert!(!text.contains("fairlead.e2e.toml applies"), "{text}");
+}

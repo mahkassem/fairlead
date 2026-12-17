@@ -26,7 +26,7 @@ For environment variables and `--set`, a value that parses as a TOML boolean, nu
 
 ## Environments
 
-Name an environment with `FAIRLEAD_ENV=staging`, or `--env staging` on any command, and Fairlead layers `fairlead.staging.toml` over the project file and `fairlead.staging.local.toml` over the local one. A file with no `.local` is shared and belongs in git; one with `.local` is yours and stays out of it, like `fairlead.local.toml`.
+Name an environment with `FAIRLEAD_ENV=staging`, or `--env staging` on any command, and Fairlead layers `fairlead.staging.toml` over the project file and `fairlead.staging.local.toml` over the local one. A file with no `.local` is shared and belongs in git; one with `.local` is yours and stays out of it, like `fairlead.local.toml`. *Since 0.23.0:* `fairlead doctor` notes a shared layer that no workflow under `.github/` selects, so one meant for CI that never runs there shows.
 
 ```text
 fairlead.toml                 every environment
@@ -64,7 +64,7 @@ fairlead.toml: tests.unreachd: unknown field `unreachd`, expected one of ...
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `fairlead` | none | The oldest Fairlead version this config needs, such as `"0.2"`. *Since 0.7.0:* a config that an older binary can't read, because it uses keys added later, gets this version in the error instead of the unknown key. |
+| `fairlead` | none | The oldest Fairlead version this config needs, such as `"0.2"`. *Since 0.7.0:* a config that an older binary can't read, because it uses keys added later, gets this version in the error instead of the unknown key. *Since 0.23.0:* `doctor` warns when the floor is older than a key the config uses, and `fairlead migrate --write` raises it. |
 | `profile` | `"full"` | *Since 0.18.0:* `guard` for the guard and the `[pr]` rules only, with no test plan: `done` runs `guard check` and `pr check`, and the score leaves the planner's items out. See [The guard only](install.md#the-guard-only) |
 | `phase` | none | *Since 0.15.0:* `early`, `testing` or `live`. Before a live deployment, a step with no `all_from` runs its whole suite only at the full stage ([The project's phase](plan.md#the-projects-phase)) |
 | `modules.discover` | `["workspaces"]` | Where modules come from |
