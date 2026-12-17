@@ -54,7 +54,7 @@ pub fn run() -> ExitCode {
         .map(PathBuf::from)
         .or_else(|| std::env::current_dir().ok())
         .unwrap_or_default();
-    let Ok(loaded) = config::load(&dir, &LoadOptions::from_process(Vec::new())) else {
+    let Ok(loaded) = config::load_guard(&dir, &LoadOptions::from_process(Vec::new())) else {
         return ExitCode::SUCCESS;
     };
     let loaded_in = start.elapsed();

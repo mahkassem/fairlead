@@ -62,6 +62,15 @@ pub(super) fn duplicates<'a>(ids: impl Iterator<Item = &'a str>) -> Vec<String> 
     dups.into_iter().collect()
 }
 
+/// What the write hook needs to trust the config it reads: the floor, and
+/// `[guard]`.
+pub(super) fn validate_guard(config: &Config) -> Vec<Problem> {
+    let mut problems = Vec::new();
+    version_pin(config, &mut problems);
+    super::guard_validate::guard(config, &mut problems);
+    problems
+}
+
 pub fn validate(config: &Config) -> Vec<Problem> {
     let mut problems = Vec::new();
     version_pin(config, &mut problems);

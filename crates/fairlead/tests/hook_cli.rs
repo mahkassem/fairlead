@@ -168,6 +168,28 @@ fn a_write_that_adds_a_finding_is_denied_with_it_and_logged() {
 }
 
 #[test]
+fn a_config_problem_outside_the_guard_leaves_the_write_guard_on() {
+    // The edge's `{` never closes, which `config check` reports; the write
+    // hook reads only `[guard]`, so it still denies what the size rule finds.
+    let config = format!("{SIZE}[[graph.edges]]\nfrom = \"src/{{name\"\nto = [\"lib/x.ts\"]\n");
+    let dir = repo("other-problem", &config, &[("src/a.ts", lines(2))]);
+    let (ok, _, err) = fairlead(&dir, &["config", "check"]);
+    assert!(!ok && err.contains("unclosed"), "{err}");
+    let path = dir.join("src/a.ts");
+    let answer = hook(
+        &dir,
+        call(
+            &dir,
+            "Write",
+            json!({"file_path": path, "content": lines(4)}),
+        ),
+    )
+    .expect("the hook answers");
+    assert_eq!(answer["hookSpecificOutput"]["permissionDecision"], "deny");
+    assert_eq!(events(&dir).pop().unwrap()["decision"], "deny");
+}
+
+#[test]
 fn an_edit_that_adds_nothing_old_debt_included_goes_ahead_silently() {
     let dir = repo("allow", SIZE, &[("src/a.ts", lines(5))]);
     let path = dir.join("src/a.ts");
