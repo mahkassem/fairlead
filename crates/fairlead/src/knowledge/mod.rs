@@ -56,7 +56,7 @@ pub fn lessons(planned: &Planned, root: &Path, reach: &route::Reach) -> Offered 
         |l| &l.scope,
         |l| {
             (
-                l.front.check.is_none(),
+                l.front.check.is_empty(),
                 Reverse(l.front.added.clone()),
                 l.front.id.clone(),
             )

@@ -133,7 +133,7 @@ next     edit, then: fairlead done
 fairlead find <words>            # search the lessons, skills, docs headings and declared names
 fairlead test --explain <test>   # why a test is in the plan, or isn't
 fairlead resume                  # a new session: where the last one on this branch stopped
-fairlead learn --title "…" --path "src/x/**" --evidence <link> --source mistake   # record a lesson
+fairlead learn --title "…" --path "src/x/**" --evidence <link> --source mistake --body-file <file>   # record a lesson
 ```
 
 ### What to do next
