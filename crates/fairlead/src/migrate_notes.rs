@@ -397,6 +397,13 @@ pub const RELEASES: &[(&str, &[Note])] = &[
             },
         ],
     ),
+    (
+        "0.23.0",
+        &[Note {
+            text: "Nothing to change in your files. The write hook now validates only the version floor and `[guard]`, so a problem elsewhere in the config, which `fairlead config check` still reports, no longer lets every edit through unchecked. `fairlead doctor` may now warn that the floor is older than a key the config uses (`fairlead migrate --write` raises it) and note an environment layer that no workflow selects.",
+            applies: always,
+        }],
+    ),
 ];
 
 /// Config tables and keys by the release that added them. The top-level

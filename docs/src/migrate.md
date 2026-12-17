@@ -558,6 +558,18 @@ things it can't change:
   and keep `settle` as the required check. `fairlead setup --check` keeps
   its `ci` item open until you do ([The merge check](settle.md)).
 
+### To 0.23.0
+
+Migrate updates nothing in your files. The write hook validates only the
+version floor and `[guard]` now, so loading the config takes a fraction of
+`guard.budget_ms`, and a problem elsewhere in the config, which
+`fairlead config check` still reports, no longer lets every edit through
+unchecked ([The write hook](guard.md#the-write-hook)). `fairlead doctor` can show two new
+lines: a warning that the config's floor is older than a key it uses, which
+`fairlead migrate --write` fixes, and a note for an environment layer such as
+`fairlead.e2e.toml` that no workflow under `.github/` selects. A lesson's
+`check` can now be a list; one is still written as a string.
+
 ## Going back to an older release
 
 Install the older release, then run its `hooks uninstall` and
