@@ -86,6 +86,20 @@ fn needed_floor(layer: &Value) -> Option<(Vec<u64>, &'static str, &'static str)>
         .max_by(|a, b| a.0.cmp(&b.0))
 }
 
+/// The floor a project file names, with the newer release and the key that
+/// needs it, when the floor is older than a key the file uses.
+fn behind(layer: &Value) -> Option<(String, &'static str, &'static str)> {
+    let pin = layer.get("fairlead")?.as_str()?;
+    let have = version(pin)?;
+    let (need, want, key) = needed_floor(layer)?;
+    older(&have, &need).then(|| (pin.to_string(), want, key))
+}
+
+/// What `behind` finds in the project file a load read, for `doctor`.
+pub(crate) fn floor_behind(loaded: &Loaded) -> Option<(String, &'static str, &'static str)> {
+    behind(&config::read_layer(loaded.files.first()?).ok()?)
+}
+
 /// The project file with its `fairlead` floor raised where it names a release
 /// older than the newest table it uses.
 fn floor(loaded: &Loaded) -> Result<Option<Update>, String> {
@@ -93,18 +107,9 @@ fn floor(loaded: &Loaded) -> Result<Option<Update>, String> {
         return Ok(None);
     };
     let layer = config::read_layer(file).map_err(|e| e.to_string())?;
-    let Some(pin) = layer.get("fairlead").and_then(Value::as_str) else {
+    let Some((pin, want, key)) = behind(&layer) else {
         return Ok(None);
     };
-    let Some(have) = version(pin) else {
-        return Ok(None);
-    };
-    let Some((need, want, key)) = needed_floor(&layer) else {
-        return Ok(None);
-    };
-    if !older(&have, &need) {
-        return Ok(None);
-    }
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let line = Regex::new(r#"(?m)^(fairlead\s*[=:]\s*)(["'])([^"']*)(["'])"#).expect("regex");
     let Some(found) = line.captures(&text) else {

@@ -194,6 +194,11 @@ use from the current directory.
 when `package.json` asks for a later version than the binary, as when a new worktree's
 `node_modules` is a copy of an older one, and when the installed package isn't the binary that
 runs, as when a global install comes first on the PATH.
+*Since 0.23.0:* it flags config that no longer fits the repository, as when it was
+copied from a sibling: a `fairlead` floor older than a key the config uses (the fix
+is `fairlead migrate --write`), and a shared environment layer such as
+`fairlead.e2e.toml` that no workflow under `.github/` selects with `FAIRLEAD_ENV` or
+`--env`.
 `doctor --score` rates how ready the repository is, out of 100, and names the
 fixes worth the most ([Readiness score](score.md)).
 

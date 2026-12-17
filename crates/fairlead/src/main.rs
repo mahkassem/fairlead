@@ -18,6 +18,7 @@ mod ci_shard;
 mod ci_workflow;
 mod context_cmd;
 mod coverage_cmd;
+mod doctor_config;
 mod doctor_version;
 mod done_budget;
 mod done_cmd;
@@ -385,6 +386,7 @@ fn doctor_report(dir: &Path, opts: &LoadOptions) -> String {
             hooks.push_str(&line);
         }
         agents = agents_cmd::doctor_lines(&root, &l.config);
+        hooks.push_str(&doctor_config::lines(l));
         hooks.push_str(&guard_cmd::doctor_lines(&root, &l.config));
         hooks.push_str(&needs::doctor_lines(&root, &l.config));
         // A phase only decides when whole suites run, and this profile plans none.
