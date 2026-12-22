@@ -186,15 +186,22 @@ fn tree_and_warnings(
     let mut findings: Vec<Finding> = files
         .par_iter()
         .filter(|p| guard.reads(p))
-        .map(|path| match std::fs::read_to_string(root.join(path)) {
-            Ok(text) => guard.lint(&Source::new(path, &text)),
-            // Deleted but not yet staged, or not text: nothing to read.
-            Err(_) => Vec::new(),
+        .map(|path| {
+            let text = read(&root.join(path)).map_err(|e| format!("{path}: {e}"))?;
+            Ok(text.map_or_else(Vec::new, |t| guard.lint(&Source::new(path, &t))))
         })
-        .collect::<Vec<_>>()
+        .collect::<Result<Vec<_>, String>>()?
         .into_iter()
         .flatten()
         .collect();
+    let unmatched = guard.unmatched(&files);
+    if !unmatched.is_empty() {
+        return Err(format!(
+            "`[guard.{}]` matches none of the {} tracked files, so it checks nothing: fix its `files`, or delete the table",
+            unmatched.join("]`, `[guard."),
+            files.len()
+        ));
+    }
     let more = stages::tree(guard, root, &files, base)?;
     findings.extend(more.findings);
     for note in more.notes {
@@ -202,6 +209,16 @@ fn tree_and_warnings(
     }
     fairlead_guard::sort(&mut findings);
     Ok((findings, more.warnings))
+}
+
+/// A tracked file as text: none when it's deleted but not yet staged, a
+/// submodule's folder, or binary. A file that is there and can't be read is
+/// an error, since a rule that skipped it would call it clean.
+fn read(path: &Path) -> std::io::Result<Option<String>> {
+    match std::fs::metadata(path) {
+        Ok(m) if m.is_file() => std::fs::read(path).map(git::text),
+        _ => Ok(None),
+    }
 }
 
 /// Warnings go to stderr, one line each, and never change the exit code.

@@ -54,8 +54,12 @@ pub fn run() -> ExitCode {
         .map(PathBuf::from)
         .or_else(|| std::env::current_dir().ok())
         .unwrap_or_default();
-    let Ok(loaded) = config::load_guard(&dir, &LoadOptions::from_process(Vec::new())) else {
-        return ExitCode::SUCCESS;
+    let loaded = match config::load_guard(&dir, &LoadOptions::from_process(Vec::new())) {
+        Ok(loaded) => loaded,
+        Err(e) => {
+            say_off(&call, &e.to_string());
+            return ExitCode::SUCCESS;
+        }
     };
     let loaded_in = start.elapsed();
     let settings = loaded.config.guard.clone();
@@ -103,41 +107,74 @@ pub fn run() -> ExitCode {
         // The log is a record, never a reason to block or fail a write.
         let _ = log.append(&event);
     };
-    if !loaded.problems.is_empty() {
+    if let Some(p) = loaded.problems.first() {
         record("error", None);
+        say_off(&call, &format!("{}: {}", p.key, p.message));
         return ExitCode::SUCCESS;
     }
     let budget = Duration::from_millis(u64::from(settings.budget_ms));
     let (send, receive) = mpsc::channel();
     let thread_root = root.clone();
+    let thread_call = call.clone();
     std::thread::spawn(move || {
-        let outcome =
-            std::panic::catch_unwind(|| decide(&call, &loaded.config.guard, &thread_root, &dir));
+        let outcome = std::panic::catch_unwind(|| {
+            decide(&thread_call, &loaded.config.guard, &thread_root, &dir)
+        });
         let _ = send.send(outcome);
     });
     match receive.recv_timeout(budget.saturating_sub(start.elapsed())) {
-        Ok(Ok(Some(outcome))) => {
+        Ok(Ok(Ok(Some(outcome)))) => {
             record(outcome.decision, Some(&outcome));
             if let Some(answer) = &outcome.answer {
                 println!("{}", hook::for_event(answer, hook_event.as_deref()));
             }
         }
-        Ok(Ok(None)) => {}
+        Ok(Ok(Ok(None))) => {}
+        Ok(Ok(Err(problem))) => {
+            record("error", None);
+            say_off(&call, &problem);
+        }
         Ok(Err(_)) => record("error", None),
         Err(_) => record("timed_out", None),
     }
     ExitCode::SUCCESS
 }
 
-/// None for a call the guard has no rules for, which isn't logged.
-fn decide(call: &Value, settings: &config::Guard, root: &Path, dir: &Path) -> Option<Outcome> {
+/// Tells the agent no rule is checking its edits. A note and not a deny,
+/// since the edit may be the one that mends the config.
+fn say_off(call: &Value, problem: &str) {
+    let note = hook::warn(&format!(
+        "fairlead guard is off: its config has a problem, so no rule checked this call or will check the next. {problem}\nMend it, and see `fairlead config check`."
+    ));
+    let event = call.get("hook_event_name").and_then(Value::as_str);
+    println!("{}", hook::for_event(&note, event));
+}
+
+/// None for a call the guard has no rules for, which isn't logged; an error
+/// for rules that can't be built, such as a citations file that isn't there.
+fn decide(
+    call: &Value,
+    settings: &config::Guard,
+    root: &Path,
+    dir: &Path,
+) -> Result<Option<Outcome>, String> {
     // The secret-path rule reads only the commit and check stages.
     let without_paths = config::Guard {
         paths: config::PathsSetting::Switch(false),
         ..settings.clone()
     };
     let settings = &without_paths;
-    let guard = Guard::new(settings, root).ok()?;
+    let guard = Guard::new(settings, root)?;
+    Ok(decide_with(&guard, call, settings, root, dir))
+}
+
+fn decide_with(
+    guard: &Guard,
+    call: &Value,
+    settings: &config::Guard,
+    root: &Path,
+    dir: &Path,
+) -> Option<Outcome> {
     if guard.is_empty() {
         // Logged all the same: the Stop hook reads whether a session edited.
         return match hook::request(call) {
@@ -167,7 +204,7 @@ fn decide(call: &Value, settings: &config::Guard, root: &Path, dir: &Path) -> Op
             })
         }
         Request::Write { path, text } => Some(check_file(
-            &guard,
+            guard,
             settings,
             root,
             dir,
@@ -176,9 +213,9 @@ fn decide(call: &Value, settings: &config::Guard, root: &Path, dir: &Path) -> Op
             &[],
         )),
         Request::Edit { path, edits } => {
-            Some(check_file(&guard, settings, root, dir, &path, None, &edits))
+            Some(check_file(guard, settings, root, dir, &path, None, &edits))
         }
-        Request::Patch { files } => Some(check_patch(&guard, settings, root, dir, &files)),
+        Request::Patch { files } => Some(check_patch(guard, settings, root, dir, &files)),
     }
 }
 
@@ -317,7 +354,7 @@ fn migration_denied(
 /// unread.
 fn read_current(abs: &Path) -> Option<String> {
     match std::fs::read(abs) {
-        Ok(bytes) => String::from_utf8(bytes).ok(),
+        Ok(bytes) => git::text(bytes),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(String::new()),
         Err(_) => None,
     }

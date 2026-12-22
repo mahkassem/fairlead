@@ -77,6 +77,19 @@ impl Scope {
     }
 }
 
+/// Whether a path is a source file, told by not being a document, data or
+/// configuration, so a language Fairlead doesn't parse counts too.
+fn holds_code(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => !matches!(
+            ext.to_ascii_lowercase().as_str(),
+            "md" | "txt" | "json" | "jsonc" | "toml" | "yml" | "yaml" | "lock" | "xml" | "ini"
+        ),
+        _ => false,
+    }
+}
+
 /// Every configured rule. A preset that isn't configured adds nothing.
 /// Per-file presets run through `lint`; the rules that read the whole tree
 /// or its history, and the external commands, are run by each stage.
@@ -176,6 +189,21 @@ impl Guard {
         out
     }
 
+    /// The `[guard.*]` tables whose `files` match nothing `tracked` holds, so
+    /// their rules check nothing; `guard.exclude` leaves files out on purpose,
+    /// so it isn't counted. None while no file holds code yet, as in a
+    /// new repository whose rules came first.
+    pub fn unmatched(&self, tracked: &[String]) -> Vec<&'static str> {
+        if !tracked.iter().any(|p| holds_code(p)) {
+            return Vec::new();
+        }
+        self.presets
+            .iter()
+            .filter(|r| !tracked.iter().any(|p| r.applies(p)))
+            .map(|r| r.table())
+            .collect()
+    }
+
     pub fn ratcheted(&self) -> BTreeSet<&'static str> {
         let external = self.external.iter().filter(|e| e.ratchet).map(|e| e.id);
         let paths = self
@@ -261,6 +289,18 @@ mod tests {
         assert!(guard
             .lint(&Source::new("src/vendor/a.ts", "a\nb\n"))
             .is_empty());
+    }
+
+    #[test]
+    fn a_rule_whose_files_match_nothing_is_named_once_there_is_code() {
+        let guard = Guard::new(&size(Some(1), true), Path::new(".")).unwrap();
+        let unmatched = |paths: &[&str]| {
+            guard.unmatched(&paths.iter().map(|p| p.to_string()).collect::<Vec<_>>())
+        };
+        assert_eq!(unmatched(&["lib/a.ts", "README.md"]), ["size"]);
+        assert_eq!(unmatched(&["src/gen/a.ts"]), ["size"], "excluded is unread");
+        assert!(unmatched(&["src/a.ts"]).is_empty());
+        assert!(unmatched(&["README.md", "package.json", ".gitignore", "LICENSE"]).is_empty());
     }
 
     #[test]

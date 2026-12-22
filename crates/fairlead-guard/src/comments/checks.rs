@@ -70,20 +70,51 @@ impl History {
 
     /// The first thing found, in order: a date, a name, a phrase, a measurement.
     pub(crate) fn check(&self, flat: &str) -> Option<String> {
-        if self.date.as_ref().is_some_and(|re| re.is_match(flat)) {
+        let dated = |re: &Regex| re.find_iter(flat).any(|m| !is_example(&flat[..m.start()]));
+        if self.date.as_ref().is_some_and(dated) {
             return Some("a date".into());
         }
         if let Some((name, _)) = self.names.iter().find(|(_, re)| re.is_match(flat)) {
             return Some(format!("\"{name}\""));
         }
         let lower = flat.to_lowercase();
-        if let Some((phrase, _)) = self.phrases.iter().find(|(_, re)| re.is_match(&lower)) {
+        let told = |re: &Regex, phrase: &str| {
+            re.find_iter(&lower).any(|m| match phrase {
+                "used to" => !is_purpose(&lower[..m.start()]),
+                "no longer" => !lower[m.end()..].trim_start().starts_with("than "),
+                _ => true,
+            })
+        };
+        if let Some((phrase, _)) = self.phrases.iter().find(|(p, re)| told(re, p)) {
             return Some(format!("\"{phrase}\""));
         }
         let (number, word) = self.measured.as_ref()?;
         (number.is_match(flat) && word.is_match(flat))
             .then(|| "a measurement beside \"measured\"".into())
     }
+}
+
+/// "The key is used to sign": what a thing is for, not what it once did.
+fn is_purpose(before: &str) -> bool {
+    let word = before
+        .trim_end()
+        .rsplit(|c: char| !c.is_alphanumeric())
+        .next();
+    matches!(
+        word,
+        Some("is" | "are" | "was" | "were" | "be" | "been" | "being" | "s" | "re" | "not" | "only")
+    )
+}
+
+/// A date shown as a sample of a format, after "such as", "e.g." or "like",
+/// or in quotes, says nothing about when the code changed.
+fn is_example(before: &str) -> bool {
+    let before = before.to_lowercase();
+    let text = before.trim_end_matches([' ', '(', ':', ',']);
+    before.ends_with(['`', '"', '\''])
+        || ["such as", "e.g.", "eg", "like", "for example", "example"]
+            .iter()
+            .any(|w| text.ends_with(w))
 }
 
 pub(crate) struct ItemCodes {
@@ -236,7 +267,7 @@ mod tests {
         History::new(&config::History {
             dates: true,
             names: vec!["Ada".into()],
-            phrases: vec!["used to".into(), "on 2026".into()],
+            phrases: vec!["used to".into(), "no longer".into(), "on 2026".into()],
             measured: true,
         })
     }
@@ -249,6 +280,19 @@ mod tests {
         assert_eq!(h.check("ask Adam"), None);
         assert_eq!(h.check("it Used To wait").as_deref(), Some("\"used to\""));
         assert_eq!(h.check("it refused toast"), None);
+        assert_eq!(h.check("the key is used to sign"), None);
+        assert!(h
+            .check("the key is used to sign; it used to encrypt")
+            .is_some());
+        assert_eq!(h.check("no longer than 40 characters"), None);
+        assert!(h.check("it no longer waits").is_some());
+        for sample in [
+            "a day, such as 2026-01-31",
+            "ISO, e.g. 2026-01-31",
+            "reads '2026-01-31' as UTC",
+        ] {
+            assert_eq!(h.check(sample), None, "{sample}");
+        }
         assert_eq!(
             h.check("measured at 40 ms").as_deref(),
             Some("a measurement beside \"measured\"")
