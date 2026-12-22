@@ -570,6 +570,22 @@ lines: a warning that the config's floor is older than a key it uses, which
 `fairlead.e2e.toml` that no workflow under `.github/` selects. A lesson's
 `check` can now be a list; one is still written as a string.
 
+### To 0.24.0
+
+Migrate updates nothing in your files. Run `fairlead guard check` after the
+upgrade: it can fail where 0.23.0 said `clean`, each time for something it
+hadn't checked ([Guard rules](guard.md)). A `[guard.*]` table whose `files`
+match no tracked file fails and is named. An external linter's absolute
+paths are read, so its findings count for the first time, and one that fails
+while naming only files that aren't there fails the check. A file with a
+byte that isn't UTF-8 is checked, so an old file in another encoding can
+bring findings; `fairlead guard check --write-baseline` holds a ratcheted
+rule's. When `[guard]` itself has a problem, every agent call now carries a
+note saying so.
+
+Skill routing, `ci ledger`, `insights`, `doctor --score`, `tokens`, `brief`
+and `receipt` leave in 0.25.0 ([Roadmap](roadmap.md)). Nothing warns yet.
+
 ## Going back to an older release
 
 Install the older release, then run its `hooks uninstall` and
