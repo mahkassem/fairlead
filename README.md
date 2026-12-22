@@ -115,7 +115,8 @@ of trying things like a stranger.
   selects only the tests that import what it declares.
 - **No install needed to read your code.** The import graph comes from source
   alone, with tsconfig paths, `go.mod` and composer's autoload resolved and
-  parsed files cached, so a plan takes a fraction of a second.
+  parsed files cached. A plan took under half a second on five public
+  projects, and about 3 seconds on a monorepo with 2,400 test files.
 - **Your CI, not a new one.** A GitHub Action and `ci plan --format github` for
   Actions, and a JSON plan with a published schema for any other CI.
 - **Proven on real projects.** Recall is replayed from the CI history of Effect,
@@ -145,7 +146,7 @@ repositories are on the way
 
 ## What it does
 
-This README documents Fairlead 0.23.0. Each command, by what it's for:
+This README documents Fairlead 0.24.0. Each command, by what it's for:
 
 - **Setting a repository up:** `setup` and `guide`. *Since 0.20.0:* `setup`
   writes a first config when there is none, installs the agent hooks and the
@@ -247,57 +248,25 @@ The [quick start](#quick-start) shows the first few, and the
 
 ## Status
 
-Pre-alpha. The latest release, v0.23.0, makes the write guard check every
-edit it should: it validates only `[guard]`, so loading the config takes a
-quarter of the time, and a broken graph edge no longer turns it off.
-`fairlead learn` takes several `--check`s and a `--body-file`, and `doctor`
-flags a floor older than the config and an environment layer no workflow
-selects. 0.22.0 ran the test files a change edits even when their suite
-waits for the nightly run, stopped the phase alone from leaving a fast
-suite out whole, counted a failure in such a suite as deferred in replay,
-and named the merge check's job by stage. 0.21.3 fixed the npm
-install on Windows started from PowerShell 7, and 0.21.2 made a replay one
-that finishes. 0.21.1 fixed what the first live runs of
-0.21.0 showed: a skill offer names the tool whose use is counted,
-and three lines that misled read plainly. 0.21.0 added the
-merge check: `fairlead ci settle` fails a pull request when a step the
-commit's plan holds has no green run on that commit, so what the done gate
-owes to CI is collected by a check, not vouched for by a line of text. The
-release before it made a mistake of Fairlead's easy to report: every refusal says
-how to check it, and `fairlead report` drafts a report with nothing private
-in it for the project's owner to send. The one before that fixed what a
-first run on eight repositories got wrong, and the one before that made a
-first setup one command:
-`fairlead setup` applies what is local, then lists what is left with one
-fix for each, ordered for the kind of repository it finds (new, mvp,
-ongoing or legacy), and `fairlead guide` prints the guide an agent needs
-for each step. A session and CI say so when a repository's setup has gaps.
-The release before it gave the done gate a budget: it
-runs the tests nearest the change until the budget is spent and records
-what else the change reaches as owed to CI, so the gate fits the machine
-it runs on and no suite holds it. A suite reached only through a blanket
-(a `run_all` path or a wide rule) runs its smoke set, and
-`insights --score` says how often plans select everything and how long the
-gate takes. The release before it folded what was planned as 0.16 and
-0.17 into one. Guards work on any stack from day one
-(`init --profile guard`), secret file names are refused at commit with no
-config, gitleaks runs as a preset, and `[pr]` rules (branch, title, ticket,
-body, base, labels, files) run in `done`, at push and in CI with
-`fairlead pr check`. `fairlead ci ledger` answers "is this red mine?" (own,
-inherited, flaky or infra) and `insights --speed` says where test and CI
-time goes. `fairlead done` plans from the merge base, runs first what CI
-history shows going red, records each step's stage and platform, and a
-foreign linter fails only on what a change adds. 0.15.2 made `done` read
-`[[needs]]` and fixed the Stop hook; 0.15.0 left slow suites to a scheduled
-run. What each earlier release added is
-in the [changelog](CHANGELOG.md), and what upgrading to it asks of you is in
-the [upgrade guide](https://mahkassem.github.io/fairlead/docs/migrate.html).
-Recall on real CI failures, with every miss and its cause, is in the
-[changelog](CHANGELOG.md) and on the
+Pre-alpha. The latest release, v0.24.0, makes the guard honest about what
+it checked. A file with a byte that isn't UTF-8, a linter that prints
+absolute paths, and a rule whose `files` match nothing no longer pass as
+clean, and a problem in `[guard]` is said on every call instead of turning
+the write hook off in silence. A rule about `git push` also finds
+`git -C dir push`, and the history rule lets "is used to sign" through.
+
+**From 0.24.0 the guard is what Fairlead is for.** The test plan,
+`fairlead done`, the `ci` commands and replay are maintained: fixes, no new
+features. Skill routing, `ci ledger`, the scorecards, `brief` and `receipt`
+leave in 0.25.0. The [roadmap](https://mahkassem.github.io/fairlead/docs/roadmap.html)
+says why.
+
+What each earlier release added is in the [changelog](CHANGELOG.md), and
+what upgrading to it asks of you is in the
+[upgrade guide](https://mahkassem.github.io/fairlead/docs/migrate.html).
+Recall on real CI failures, with every miss and its cause, is on the
 [benchmarks page](https://mahkassem.github.io/fairlead/docs/benchmarks.html).
-Hooks ship for Claude Code, Codex and Gemini CLI. The [roadmap](https://mahkassem.github.io/fairlead/docs/roadmap.html)
-has milestones K0 to K6, each an [issue](https://github.com/mahkassem/fairlead/issues)
-with its exit criteria.
+Hooks ship for Claude Code, Codex and Gemini CLI.
 
 ## Install
 

@@ -1,5 +1,17 @@
 # Roadmap
 
+*Since 0.24.0:* the guard is what Fairlead is for: your project's rules, refused as an agent writes, and checked again at commit and in CI.
+
+| Part | From here |
+|---|---|
+| Guard: the rules, the write hook, the commit and check stages, `[pr]` | Where the work goes |
+| The test plan, `fairlead done`, `ci plan`, `ci run`, `ci settle`, replay | Maintained: fixes, no new features |
+| Skill routing, `ci ledger`, `insights`, `doctor --score`, `tokens`, `brief`, `receipt` | Leave in 0.25.0, with `fairlead migrate` cleaning their keys |
+
+**Why.** On the project that used Fairlead most, agents met the guard on every edit and rarely asked for the rest. The plan for the slow suites hung on a coverage map for JavaScript runners, and a trial on a TypeScript monorepo settled it. On 100 merged changes, the full plan ran nearly every test for 51. The map ran nearly every API test for 7, but it can't judge a migration, startup code or a file no traced test ran; running everything for those made it 21, 30 and then 37, against a limit of 20 set beforehand. It caught all 17 failures where the change hadn't edited the failing test, so the idea works. It doesn't save enough to build.
+
+## Milestones
+
 | Milestone | Delivers | Status |
 |---|---|---|
 | K0 | Workspace, CI, release pipeline, installers, docs | Shipped in 0.1.0 |

@@ -404,6 +404,13 @@ pub const RELEASES: &[(&str, &[Note])] = &[
             applies: always,
         }],
     ),
+    (
+        "0.24.0",
+        &[Note {
+            text: "Nothing to change in your files. Run `fairlead guard check`: it can now fail where it said `clean` without checking, for a `[guard.*]` table whose `files` match nothing, an external linter that prints absolute paths, or a file with a byte that isn't UTF-8. Skill routing, `ci ledger`, `insights`, `doctor --score`, `tokens`, `brief` and `receipt` leave in 0.25.0.",
+            applies: always,
+        }],
+    ),
 ];
 
 /// Config tables and keys by the release that added them. The top-level

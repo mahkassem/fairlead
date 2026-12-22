@@ -1,14 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.24.0 (2026-12-22)
 
-The guard never says "clean" about something it didn't check, and two of its rules stop refusing harmless comments. Three fixes can turn a green check red, each for something that was wrong already; see Changed.
+The guard never says "clean" about something it didn't check, and its history rule stops refusing harmless comments. Three fixes can turn a green check red, each for something that was wrong already; see Changed. From this release the guard is what Fairlead is for: the rest is maintained or on its way out, as listed under Deprecated.
 
 ### Changed
 
 - **A `[guard.*]` table whose `files` match no tracked file fails `fairlead guard check`.** A misspelled glob printed `clean`. The message names the table; a repository with no code yet passes, and files left out by `guard.exclude` still count as matched.
 - **An external rule's findings are read from the project root whatever form the tool prints them in, and one that names a file that isn't there is no longer dropped in silence.** `eslint --format unix`, the example in the guard page, prints absolute paths, so every finding was thrown away and the check passed while ESLint exited 1. Such paths are now read. A tool that exits non-zero while every finding names a file that isn't there, such as a linter run from a subfolder, fails the check and says which file. With exit 0 it is a note, and so are findings in files git doesn't track.
 - **A byte that isn't UTF-8 no longer hides a file.** Every content rule skipped the whole file at the write, commit and check stages. The byte is now replaced and the rest is checked, and UTF-16 is decoded. Only binary data, told by a NUL byte, is left out, so an old file in another encoding can bring findings nobody has seen; hold a ratcheted rule's with `fairlead guard check --write-baseline`.
+
+### Deprecated
+
+Nothing is removed in this release and no key or command prints a warning yet.
+
+- **Leaving in 0.25.0:** skill routing (`[[skills.routes]]`, `fairlead skills`), `fairlead ci ledger`, the scorecards (`fairlead insights`, `doctor --score`, `fairlead tokens`), `fairlead brief` and `fairlead receipt`. `fairlead migrate` will clean their keys from a config, and a key left behind will be a note, not an error.
+- **Maintained, with fixes and no new features:** the test plan (`plan`, `test`, `[graph]`), `fairlead done`, `ci plan`, `ci run`, `ci settle` and `replay`. A project that runs its CI on them can stay.
+- The coverage map for JavaScript test runners, planned for this release, isn't being built. In a trial it picked a third to nearly half of a large API suite on average once changes it can't judge, such as migrations and startup code, ran everything, and still ran nearly all of it for 21 to 37 changes in 100. The [roadmap](docs/src/roadmap.md) has the numbers.
 
 ### Fixed
 
