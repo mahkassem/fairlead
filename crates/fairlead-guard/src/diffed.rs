@@ -76,9 +76,9 @@ pub fn run(
     root: &Path,
     base: &Base,
 ) -> (Result<Vec<Finding>, String>, Option<String>) {
-    let head = match e.run(root, &base.files) {
-        Ok(found) if found.is_empty() => return (Ok(found), None),
-        Ok(found) => found,
+    let (head, astray) = match e.run(root, &base.files) {
+        Ok((found, note)) if found.is_empty() => return (Ok(found), note),
+        Ok(ran) => ran,
         Err(err) => return (Err(err), None),
     };
     let old: Vec<String> = base
@@ -106,10 +106,10 @@ pub fn run(
         .filter(|f| checkout.dir.join(f).is_file())
         .collect();
     if e.takes_files() && present.is_empty() {
-        return (Ok(head), None);
+        return (Ok(head), astray);
     }
     match e.run(&checkout.dir, &present) {
-        Ok(before) => (Ok(added(head, &before, &base.renames)), None),
+        Ok((before, _)) => (Ok(added(head, &before, &base.renames)), astray),
         Err(err) => {
             let note = format!(
                 "{}: the tool failed on the base {short}, so every finding counts: {err}",

@@ -67,7 +67,7 @@ fn external(
                 let (more, note) = e.run_at(root, stage, files)?;
                 found.extend(more);
                 if let Some(note) = note {
-                    note_once(note.to_string(), out);
+                    note_once(note, out);
                 }
             }
         }
@@ -153,11 +153,17 @@ pub fn tree(
     let known: HashSet<&str> = tracked.iter().map(String::as_str).collect();
     let diff_base = check_base(guard, root, base)?;
     let found = external(guard, root, Stage::Check, &[], diff_base.as_ref(), &mut out)?;
-    out.findings.extend(
-        found
-            .into_iter()
-            .filter(|f| known.contains(f.file.as_str())),
-    );
+    let (kept, untracked): (Vec<_>, Vec<_>) = found
+        .into_iter()
+        .partition(|f| known.contains(f.file.as_str()));
+    if let Some(first) = untracked.first() {
+        out.notes.push(format!(
+            "{} external finding(s) are in files git doesn't track, such as {}, and don't count",
+            untracked.len(),
+            first.file
+        ));
+    }
+    out.findings.extend(kept);
     guard.cite(&mut out.findings);
     Ok(out)
 }

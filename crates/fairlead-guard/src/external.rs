@@ -50,20 +50,27 @@ impl External {
         root: &Path,
         stage: Stage,
         files: &[String],
-    ) -> Result<(Vec<Finding>, Option<&'static str>), String> {
+    ) -> Result<(Vec<Finding>, Option<String>), String> {
         match self.preset {
             Some(ExternalPreset::Gitleaks) => match crate::gitleaks::run(self.id, root, stage)? {
                 crate::gitleaks::Ran::Found(found) => Ok((found, None)),
-                crate::gitleaks::Ran::Missing => Ok((Vec::new(), Some(crate::gitleaks::MISSING))),
+                crate::gitleaks::Ran::Missing => {
+                    Ok((Vec::new(), Some(crate::gitleaks::MISSING.into())))
+                }
             },
-            None => self.run(root, files).map(|found| (found, None)),
+            None => self.run(root, files),
         }
     }
 
     /// Runs the command in `root` with `{files}` expanded to `files`. A
-    /// non-zero exit is a failure only when it printed no findings, since a
-    /// linter exits non-zero when it finds something.
-    pub fn run(&self, root: &Path, files: &[String]) -> Result<Vec<Finding>, String> {
+    /// non-zero exit is a failure only when it printed no finding in a file
+    /// that is here, since a linter exits non-zero when it finds something.
+    /// The note names findings that couldn't be placed.
+    pub fn run(
+        &self,
+        root: &Path,
+        files: &[String],
+    ) -> Result<(Vec<Finding>, Option<String>), String> {
         let argv: Vec<String> = self
             .command
             .iter()
@@ -82,8 +89,19 @@ impl External {
             .args(args)
             .output()
             .map_err(|e| format!("{}: {program}: {e}", self.id))?;
-        let found = parse(self.id, &String::from_utf8_lossy(&out.stdout));
+        let printed = parse(self.id, &String::from_utf8_lossy(&out.stdout));
+        let (found, lost) = place(root, printed);
+        let astray = lost.first().map(|first| {
+            format!(
+                "{}: {} finding(s) name a file that isn't here, such as `{first}`: have the command print paths from the project root",
+                self.id,
+                lost.len()
+            )
+        });
         if !out.status.success() && found.is_empty() {
+            if let Some(astray) = astray {
+                return Err(format!("{astray}. `{program}` failed with {}", out.status));
+            }
             let err = String::from_utf8_lossy(&out.stderr);
             let last = err
                 .lines()
@@ -95,15 +113,44 @@ impl External {
                 self.id, out.status
             ));
         }
-        Ok(found)
+        Ok((found, astray))
     }
+}
+
+/// Each finding with its file from `root`, as git lists it, and the names of
+/// files that aren't there. A name with no `/` and no `.` is dropped unnamed:
+/// more likely a clock or a label than a path.
+fn place(root: &Path, printed: Vec<Finding>) -> (Vec<Finding>, Vec<String>) {
+    let real = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let mut found = Vec::new();
+    let mut lost = Vec::new();
+    for mut f in printed {
+        let path = Path::new(&f.file);
+        let rel = [root, &real]
+            .iter()
+            .find_map(|r| path.strip_prefix(r).ok())
+            .map(|p| p.to_string_lossy().into_owned());
+        let rel = rel.unwrap_or_else(|| f.file.clone());
+        let rel = if cfg!(windows) {
+            rel.replace('\\', "/")
+        } else {
+            rel
+        };
+        if Path::new(&rel).is_relative() && root.join(&rel).exists() {
+            f.file = rel;
+            found.push(f);
+        } else if f.file.contains(['/', '\\', '.']) {
+            lost.push(f.file);
+        }
+    }
+    (found, lost)
 }
 
 fn line_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     PATTERN.get_or_init(|| {
         Regex::new(
-            r"^(?:\./)?(?P<file>[^\s:][^:]*):(?P<line>[0-9]+)(?::[0-9]+)?:? +(?P<message>\S.*)$",
+            r"^(?:\./)?(?P<file>(?:[A-Za-z]:[\\/])?[^\s:][^:]*):(?P<line>[0-9]+)(?::[0-9]+)?:? +(?P<message>\S.*)$",
         )
         .expect("valid")
     })
@@ -143,6 +190,14 @@ mod tests {
         );
     }
 
+    /// A folder of its own holding one file, `a.ts`.
+    fn here(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("fairlead-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.ts"), "a\n").unwrap();
+        dir
+    }
+
     #[test]
     fn a_failing_command_with_no_findings_is_an_error_and_one_with_findings_is_not() {
         let rule = |command: &[&str]| {
@@ -152,17 +207,30 @@ mod tests {
                 ..ExternalRule::default()
             })
         };
-        let root = std::env::temp_dir();
+        let root = here("external-run");
         if cfg!(windows) {
             return;
         }
         assert!(rule(&["sh", "-c", "exit 3"]).run(&root, &[]).is_err());
-        let found = rule(&["sh", "-c", "echo 'a.ts:1 bad' ; exit 1"])
-            .run(&root, &[])
-            .unwrap();
-        assert_eq!(found.len(), 1);
-        let files = rule(&["echo", "{files}"]).run(&root, &["a:1 x".into()]);
-        assert_eq!(files.unwrap()[0].message, "x");
+        let sh = |script: &str| rule(&["sh", "-c", script]).run(&root, &[]);
+        let (found, note) = sh("echo 'a.ts:1 bad' ; exit 1").unwrap();
+        assert_eq!((found.len(), note), (1, None));
+        let files = rule(&["echo", "{files}"]).run(&root, &["a.ts:1 x".into()]);
+        assert_eq!(files.unwrap().0[0].message, "x");
+        let (found, _) = sh("echo \"$PWD/a.ts:1:2: bad\" ; exit 1").unwrap();
+        assert_eq!(
+            found[0].file, "a.ts",
+            "an absolute path is read from the root"
+        );
+        let err = sh("echo 'src/gone.ts:1 bad' ; exit 1").unwrap_err();
+        assert!(
+            err.contains("isn't here") && err.contains("src/gone.ts"),
+            "{err}"
+        );
+        let (found, note) = sh("echo 'src/gone.ts:1 bad'").unwrap();
+        assert!(found.is_empty() && note.unwrap().contains("src/gone.ts"));
+        let (found, note) = sh("echo '12:30:45 started'").unwrap();
+        assert!(found.is_empty() && note.is_none(), "a clock is no path");
         let missing = rule(&["fairlead-no-such-linter"]).run_at(&root, Stage::Check, &[]);
         assert!(missing.is_err(), "a project's own command must be there");
     }

@@ -102,7 +102,10 @@ and TypeScript, `--` for SQL, `#` for YAML, TOML and shell.
 - **What a comment says** is read from its flattened text: each line's marker
   stripped and whitespace collapsed, so a phrase split across a wrap still
   matches. Names and phrases match as whole words; phrases in any case. A
-  date is one from 2000 to 2099 written `YYYY-MM-DD`.
+  date is one from 2000 to 2099 written `YYYY-MM-DD`. *Unreleased:* "is used to
+  sign" says what a thing is for, so `used to` after a form of "to be" isn't
+  a finding; neither is "no longer than", nor a date given as a sample: in quotes, or after "such
+  as", "e.g." or "like".
 - **Comments after code**, such as `x() // why`, are found from the syntax tree,
   so `//` in a string, a template or JSX text is never taken for one. They're
   checked for what they say, and don't count as blocks or towards density.
@@ -244,7 +247,9 @@ reason = "Open a pull request instead; a forced push rewrites what others have."
 A shell command an agent may not run, with the reason it's told. The write
 stage's hook reads these; the check and commit stages don't run commands.
 `match` is a regex over the whole command line, so it also finds a command
-inside `a && b`, `a; b` or a pipe.
+inside `a && b`, `a; b` or a pipe. *Unreleased:* the line is also read with
+git's own options taken out, so a rule about `git push` finds
+`git -C dir push` and `git -c key=value push`.
 
 *Since 0.8.0:* `unless` lets a matched command through when it also matches,
 since a regex here can't say "without this flag" (there is no lookahead).
@@ -278,7 +283,11 @@ ratchet = false                           # the default
 Any tool that prints findings as `file:line message` or `file:line:column
 message`, one per line, becomes a rule with your `id`; other lines are ignored.
 A tool that exits non-zero and prints no findings fails the check, since it
-couldn't run. At the check stage the command runs as written. At the commit
+couldn't run. *Unreleased:* a path is read from the project root, absolute or
+not, and a tool that exits non-zero while every finding it prints names a file
+that isn't there fails the check too, saying which file: a linter run from a
+subfolder prints paths Fairlead can't place. Findings in files git doesn't
+track are counted in a note. At the check stage the command runs as written. At the commit
 stage `{files}` expands to the staged files and every finding in them counts,
 since there's no before side to compare with, unless the rule says
 `diff = true` (below). `write` isn't a stage an external rule can run at:
@@ -409,9 +418,11 @@ one `git ls-tree` when HEAD has moved since.
 
 The hook lets a call go ahead, and says so in the event log, when it can't
 decide: the edit's old text isn't in the file or occurs more than once, the
-tool input has a shape it doesn't know, the file is outside the project, not
-UTF-8 or over 256 KB, the version floor or `[guard]` has a problem, or it runs
-out of its own time, `guard.budget_ms` (40 by default). That budget is the guard's own, far
+tool input has a shape it doesn't know, the file is outside the project, binary
+or over 256 KB, the version floor or `[guard]` has a problem, or it runs
+out of its own time, `guard.budget_ms` (40 by default). *Unreleased:* when
+`[guard]` has a problem, every call carries a note that the guard is off and
+why, since until then no rule checks anything. That budget is the guard's own, far
 shorter than the agent's hook timeout, and it counts from the hook's start,
 loading the config included, since that is time the agent waits. So the hook
 validates only the floor and `[guard]`, the parts it reads: a broken graph
@@ -419,6 +430,12 @@ edge or quarantine pattern is for `fairlead config check` to report, and no
 longer switches the write guard off. A call over the budget is let through
 unchecked and logged as `timed_out`. The check and
 commit stages still catch whatever it lets through.
+
+*Unreleased:* no stage calls a file clean that it didn't read. A byte that
+isn't UTF-8 is replaced and the rest of the file is checked, UTF-16 is decoded,
+and only binary data, told by a NUL byte as git tells it, is left out. At the
+check stage a table whose `files` match no tracked file fails, since a
+misspelled glob checks nothing; a repository with no code yet passes.
 
 Install keeps a manifest in `.git/fairlead/backups/` with the settings file's
 original bytes and the bytes it wrote. Installing twice changes nothing.

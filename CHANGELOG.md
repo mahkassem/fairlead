@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+The guard never says "clean" about something it didn't check, and two of its rules stop refusing harmless comments. Three fixes can turn a green check red, each for something that was wrong already; see Changed.
+
+### Changed
+
+- **A `[guard.*]` table whose `files` match no tracked file fails `fairlead guard check`.** A misspelled glob printed `clean`. The message names the table; a repository with no code yet passes, and files left out by `guard.exclude` still count as matched.
+- **An external rule's findings are read from the project root whatever form the tool prints them in, and one that names a file that isn't there is no longer dropped in silence.** `eslint --format unix`, the example in the guard page, prints absolute paths, so every finding was thrown away and the check passed while ESLint exited 1. Such paths are now read. A tool that exits non-zero while every finding names a file that isn't there, such as a linter run from a subfolder, fails the check and says which file. With exit 0 it is a note, and so are findings in files git doesn't track.
+- **A byte that isn't UTF-8 no longer hides a file.** Every content rule skipped the whole file at the write, commit and check stages. The byte is now replaced and the rest is checked, and UTF-16 is decoded. Only binary data, told by a NUL byte, is left out, so an old file in another encoding can bring findings nobody has seen; hold a ratcheted rule's with `fairlead guard check --write-baseline`.
+
+### Fixed
+
+- A problem in `[guard]`, such as a misspelled key or a citations file that isn't there, turned the write hook off without a word. Every call now carries a note that the guard is off and why. It never denies, since the edit may be the one that mends the config.
+- A `[[guard.commands]]` rule about `git push` missed `git -C dir push`, `git -c key=value push` and the other options git takes before its subcommand. The line is now read with them taken out too.
+- `guard.comments.history` refused "the key is used to sign the request" for `used to`, "no longer than 40 characters" for `no longer`, and a date shown as a sample of a format, as in "such as 2026-01-31". Neither says what the code once did.
+
 ## 0.23.0 (2026-12-17)
 
 The write guard checks the edits it should: it validates only `[guard]`, so loading the config takes a quarter of the time it did, and a problem elsewhere in the config no longer turns it off. `fairlead learn` takes several checks and a body from a file, and `doctor` flags a setup copied from somewhere else. No change to plans or to the done gate.

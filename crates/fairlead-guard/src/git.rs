@@ -209,14 +209,48 @@ pub fn in_index(root: &Path, path: &str) -> Option<String> {
     blob(root, &format!(":./{path}"))
 }
 
-/// A blob's text, or none when it's missing or isn't UTF-8.
+/// A blob's text, or none when it's missing or binary.
 fn blob(root: &Path, spec: &str) -> Option<String> {
-    String::from_utf8(git(root, &["cat-file", "blob", spec]).ok()?).ok()
+    text(git(root, &["cat-file", "blob", spec]).ok()?)
+}
+
+/// A file's bytes as text: a byte that isn't UTF-8 is replaced, never a
+/// reason to leave the file unread, and UTF-16 is decoded by its mark. None
+/// for binary data, told as git tells it, by a NUL near the start.
+pub fn text(bytes: Vec<u8>) -> Option<String> {
+    let wide = |pair: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = bytes[2..]
+            .chunks_exact(2)
+            .map(|c| pair([c[0], c[1]]))
+            .collect();
+        Some(String::from_utf16_lossy(&units))
+    };
+    match bytes.get(..2) {
+        Some([0xff, 0xfe]) => return wide(u16::from_le_bytes),
+        Some([0xfe, 0xff]) => return wide(u16::from_be_bytes),
+        _ => {}
+    }
+    if bytes.iter().take(8000).any(|b| *b == 0) {
+        return None;
+    }
+    Some(match String::from_utf8(bytes) {
+        Ok(text) => text,
+        Err(e) => String::from_utf8_lossy(e.as_bytes()).into_owned(),
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_byte_that_is_not_utf_8_never_hides_the_rest_of_a_file() {
+        assert_eq!(text(b"a\n\xffb\n".to_vec()).unwrap(), "a\n\u{fffd}b\n");
+        assert_eq!(text(b"\xff\xfea\0\n\0".to_vec()).unwrap(), "a\n");
+        assert_eq!(text(b"\xfe\xff\0a\0\n".to_vec()).unwrap(), "a\n");
+        assert_eq!(text(b"\x89PNG\0\0".to_vec()), None);
+        assert_eq!(text(Vec::new()).unwrap(), "");
+    }
 
     #[test]
     fn a_verbatim_windows_path_is_given_back_plain() {

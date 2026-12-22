@@ -36,16 +36,32 @@ impl Commands {
     }
 
     /// The reason the first rule that denies the command gives, if any does:
-    /// its `match` matches the line and its `unless`, when set, doesn't.
+    /// its `match` matches the line and its `unless`, when set, doesn't. The
+    /// line is read as written and with git's own options taken out, so
+    /// `git -C dir push` is `git push` to a rule.
     pub fn denied(&self, command: &str) -> Option<&str> {
+        let plain = without_git_options(command);
+        let either = |re: &Regex| re.is_match(command) || re.is_match(&plain);
         self.rules
             .iter()
-            .find(|r| {
-                r.matches.is_match(command)
-                    && !r.unless.as_ref().is_some_and(|u| u.is_match(command))
-            })
+            .find(|r| either(&r.matches) && !r.unless.as_ref().is_some_and(either))
             .map(|r| r.reason.as_str())
     }
+}
+
+/// `git -C dir -c a=b push` as `git push`: the options git takes before its
+/// subcommand change where it runs or how, never what it does.
+fn without_git_options(command: &str) -> std::borrow::Cow<'_, str> {
+    static OPTIONS: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    OPTIONS
+        .get_or_init(|| {
+            let value = r#"(?:"[^"]*"|'[^']*'|[^\s;&|])+"#;
+            Regex::new(&format!(
+                r"(?-u:\b)git(?:\s+(?:-[Cc]\s+{value}|--(?:git-dir|work-tree|namespace|exec-path|config-env)(?:=|\s+){value}|--(?:no-pager|paginate|bare|no-replace-objects|literal-pathspecs|no-optional-locks)|-[pP]))+\s"
+            ))
+            .expect("valid")
+        })
+        .replace_all(command, "git ")
 }
 
 #[cfg(test)]
@@ -104,6 +120,27 @@ mod tests {
         assert_eq!(c.denied("deploy --dry-run"), None);
         assert_eq!(c.denied("deploy --dry-runs"), Some("Dry run first."));
         assert_eq!(c.denied("ls --dry-run"), None);
+    }
+
+    #[test]
+    fn a_git_option_before_the_subcommand_hides_nothing() {
+        let main = r"(?-u:\b)git push(?-u:\b).*(?-u:\b)main(?-u:\b)";
+        let c = Commands::new(&[rule(main, None, "Open a pull request.")]).unwrap();
+        for line in [
+            "git push origin HEAD:main",
+            "git -C . push origin HEAD:main",
+            "cd x && git -C 'my dir' -c user.name=\"a b\" --no-pager push origin main",
+            "git --git-dir=.git --work-tree . push origin main",
+        ] {
+            assert!(c.denied(line).is_some(), "{line}");
+        }
+        for line in [
+            "git -C main status",
+            "git push origin feat/x",
+            "git log --all; echo push main",
+        ] {
+            assert_eq!(c.denied(line), None, "{line}");
+        }
     }
 
     #[test]

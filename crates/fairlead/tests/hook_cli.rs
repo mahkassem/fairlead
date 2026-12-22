@@ -190,6 +190,27 @@ fn a_config_problem_outside_the_guard_leaves_the_write_guard_on() {
 }
 
 #[test]
+fn a_problem_in_the_guards_own_config_is_said_on_every_call_and_blocks_none() {
+    for (name, config, says) in [
+        ("typo", "[guard.size]\nfiles = [\"src/**\"]\nfile_lins = 5\n", "file_lins"),
+        ("syntax", "[guard.size\n", "fairlead.toml"),
+        (
+            "headings",
+            "[guard.citations]\nfiles = [\"src/**\"]\npattern = \"(?P<code>X-[0-9]+)\"\nheadings_in = \"gone.md\"\n",
+            "gone.md",
+        ),
+    ] {
+        let dir = repo(name, config, &[("src/a.js", lines(1))]);
+        let input = json!({ "file_path": dir.join("src/b.js"), "content": lines(40) });
+        let said = hook(&dir, call(&dir, "Write", input)).expect("an answer");
+        let out = &said["hookSpecificOutput"];
+        let note = out["additionalContext"].as_str().unwrap_or_default();
+        assert!(note.contains("guard is off") && note.contains(says), "{name}: {note}");
+        assert!(out.get("permissionDecision").is_none(), "{name}: never a deny");
+    }
+}
+
+#[test]
 fn an_edit_that_adds_nothing_old_debt_included_goes_ahead_silently() {
     let dir = repo("allow", SIZE, &[("src/a.ts", lines(5))]);
     let path = dir.join("src/a.ts");

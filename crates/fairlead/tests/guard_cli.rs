@@ -402,6 +402,59 @@ fn an_external_rule_runs_at_its_stages_and_its_findings_count() {
     assert!(ok, "{out}{err}");
 }
 
+/// `[guard.size]` over `src/**`, at most 5 lines a file.
+const SMALL: &str = "[guard.size]\nfiles = [\"src/**\"]\nfile_lines = 5\n";
+
+#[test]
+fn one_byte_that_is_not_utf_8_does_not_hide_a_file_from_any_stage() {
+    let dir = repo("bad-byte", SMALL, &[("src/a.js", lines(1))]);
+    let mut bytes = lines(40).into_bytes();
+    bytes.extend_from_slice(b"// \xff\n");
+    std::fs::write(dir.join("src/b.js"), bytes).unwrap();
+    std::fs::write(dir.join("src/logo.png"), b"\x89PNG\0\n\n\n\n\n\n\n").unwrap();
+    git(&dir, &["add", "-A"]);
+    let (ok, _, err) = guard(&dir, &["--staged"]);
+    assert!(!ok && err.contains("src/b.js:1 file-length"), "{err}");
+    let (ok, _, err) = guard(&dir, &[]);
+    assert!(!ok && err.contains("src/b.js:1 file-length"), "{err}");
+    assert!(!err.contains("logo.png"), "binary data has no lines: {err}");
+}
+
+#[test]
+fn a_rule_that_matches_no_file_fails_the_check_and_a_repository_with_no_code_passes() {
+    let config = SMALL.replace("src/**", "sorce/**");
+    let dir = repo("no-match", &config, &[("src/a.js", lines(40))]);
+    let (ok, _, err) = guard(&dir, &[]);
+    assert!(!ok && err.contains("`[guard.size]` matches none"), "{err}");
+    let dir = repo("no-code", &config, &[("README.md", lines(1))]);
+    let (ok, _, err) = guard(&dir, &[]);
+    assert!(ok, "{err}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_linter_that_prints_absolute_paths_is_read_and_one_that_names_no_file_here_fails() {
+    let rule = |script: &str| {
+        format!("[[guard.external]]\nid = \"lint\"\ncommand = [\"sh\", \"-c\", {script:?}]\nstages = [\"commit\", \"check\"]\n")
+    };
+    let absolute = rule("echo \"$PWD/src/a.js:1:1: bad\"; exit 1");
+    let dir = repo("absolute", &absolute, &[("src/a.js", lines(1))]);
+    let (ok, _, err) = guard(&dir, &[]);
+    assert!(!ok && err.contains("src/a.js:1 lint: bad"), "{err}");
+    std::fs::write(dir.join("src/a.js"), lines(2)).unwrap();
+    git(&dir, &["add", "-A"]);
+    let (ok, _, err) = guard(&dir, &["--staged"]);
+    assert!(!ok && err.contains("src/a.js:1 lint: bad"), "{err}");
+
+    let astray = rule("echo 'app/a.js:1:1: bad'; exit 1");
+    let dir = repo("astray", &astray, &[("src/a.js", lines(1))]);
+    let (ok, _, err) = guard(&dir, &[]);
+    assert!(
+        !ok && err.contains("app/a.js") && err.contains("isn't here"),
+        "{err}"
+    );
+}
+
 #[test]
 fn a_migration_base_that_cannot_be_found_falls_back_to_head_at_commit() {
     let config = format!("{MIGRATIONS}base = \"origin/missing\"\n");
