@@ -1,35 +1,35 @@
 {
-  "fairlead": "0.21.2",
-  "commit": "d14d5a1a643d",
+  "fairlead": "0.24.0",
+  "commit": "e7911405da54",
   "repos": [
     {
       "repo": "Effect-TS/effect",
-      "from": "2026-06-29",
-      "until": "2026-09-26",
-      "recall": 0.9900262467191601,
-      "judged": 1905,
-      "raw_recall": 0.9802078179119248,
-      "raw_judged": 2021,
+      "from": "2026-09-30",
+      "until": "2026-12-28",
+      "recall": 0.9761904761904762,
+      "judged": 42,
+      "raw_recall": 0.9761904761904762,
+      "raw_judged": 42,
       "gate_met": true
     },
     {
       "repo": "pnpm/pnpm",
-      "from": "2026-06-29",
-      "until": "2026-09-26",
+      "from": "2026-09-30",
+      "until": "2026-12-28",
       "recall": 1.0,
-      "judged": 734,
-      "raw_recall": 0.9969040247678018,
-      "raw_judged": 969,
-      "gate_met": true
+      "judged": 4,
+      "raw_recall": 1.0,
+      "raw_judged": 4,
+      "gate_met": false
     },
     {
       "repo": "vitest-dev/vitest",
-      "from": "2026-09-16",
-      "until": "2026-12-14",
-      "recall": 0.9951338199513382,
-      "judged": 822,
-      "raw_recall": 0.9884969325153374,
-      "raw_judged": 1304,
+      "from": "2026-09-30",
+      "until": "2026-12-28",
+      "recall": 0.9709228824273072,
+      "judged": 791,
+      "raw_recall": 0.955593509820666,
+      "raw_judged": 1171,
       "gate_met": true
     }
   ]
